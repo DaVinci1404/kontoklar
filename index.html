@@ -169,7 +169,9 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 
 <section id="v-umsaetze" class="band" hidden><div class="wrap">
   <h2>Umsätze</h2>
-  <p class="mut small" style="margin:0 0 14px">Ändere eine Kategorie, und Kontoklar merkt sich das für alle Umsätze desselben Empfängers.</p>
+  <p class="mut small" style="margin:0 0 14px">Ändere eine Kategorie, und Kontoklar merkt sich das für alle Umsätze desselben Empfängers. Bei Händlern wie Amazon oder PayPal, bei Supermärkten und Versicherungen gilt es nur für diese Buchung und gleiche Beträge, weil du dort Verschiedenes bezahlst.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button id="bNewTx">Buchung anlegen</button><button class="ghost" id="bNewCat">Kategorie anlegen</button></div>
+  <div id="ownBox"></div>
   <div class="txf">
     <div><label for="q">Suche</label><input id="q" type="search" placeholder="Empfänger oder Verwendungszweck"></div>
     <div><label for="fcat">Kategorie</label><select id="fcat"></select></div>
@@ -236,23 +238,29 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 <script>
 {
 const KEY='kontoklar.v1';
-const CATS=[
+const BASE_CATS=[
  {id:'gehalt',n:'Gehalt',t:'in'},{id:'einnahmen',n:'Sonstige Einnahmen',t:'in'},
  {id:'wohnen',n:'Wohnen & Energie',t:'out'},{id:'lebensmittel',n:'Lebensmittel',t:'out'},
  {id:'essen',n:'Restaurant & Lieferdienst',t:'out'},{id:'mobil',n:'Mobilität',t:'out'},
  {id:'abos',n:'Abos & Streaming',t:'out'},{id:'telefon',n:'Handy & Internet',t:'out'},
- {id:'versich',n:'Versicherungen',t:'out'},{id:'abgaben',n:'Steuern & Gebühren',t:'out'},{id:'gesund',n:'Drogerie & Gesundheit',t:'out'},
+ {id:'versich',n:'Versicherungen',t:'out'},{id:'tiere',n:'Tiere',t:'out'},{id:'abgaben',n:'Steuern & Gebühren',t:'out'},{id:'gesund',n:'Drogerie & Gesundheit',t:'out'},
  {id:'shopping',n:'Shopping',t:'out'},{id:'freizeit',n:'Freizeit & Sport',t:'out'},
  {id:'bargeld',n:'Bargeld',t:'out'},{id:'kredit',n:'Kredite & Raten',t:'out'},
  {id:'sonst',n:'Sonstiges',t:'out'},{id:'spar',n:'Sparen & Umbuchung',t:'x'}];
-const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
+let CATS=BASE_CATS,CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
+// Eigene Kategorien stehen vor „Sonstiges“
+function refreshCats(){const cust=(S.customCats||[]).map(c=>({id:c.id,n:c.n,t:'out',custom:1}));const i=BASE_CATS.findIndex(c=>c.id==='sonst');CATS=[...BASE_CATS.slice(0,i),...cust,...BASE_CATS.slice(i)];CAT=Object.fromEntries(CATS.map(c=>[c.id,c]))}
+// Bei diesen Empfängern bezahlt man Verschiedenes: Kategorie gilt nur für diese Buchung und gleiche Beträge
+const MIXED=/amazon|paypal|ebay|\botto\b|kaufland|rewe|edeka|lidl|aldi|netto|penny|globus|dm-drogerie|rossmann|zalando|temu|shein|kleinanzeigen|apple\.com|google|klarna|allianz|huk|axa|ergo|devk|generali|signal iduna|debeka|r\+v|lvm|cosmos|barmenia|gothaer|uelzener|versicherung/;
+const amtKey=(k,a)=>k+'|'+Math.round(Math.abs(a));
 const RULES=[
  ['spar',/sparplan|tagesgeld|trade republic|scalable|umbuchung|übertrag|uebertrag|eigenes konto|sparen|depot/],
  ['gehalt',/gehalt|lohn|bezüge|bezuege|entgelt|besoldung/,1],
  ['einnahmen',/kindergeld|familienkasse|elterngeld|erstattung finanzamt|steuererstattung/,1],
+ ['tiere',/fressnapf|futterhaus|zooplus|zoo ?& ?co|tierarzt|tierärzt|tieraerzt|tierklinik|tierkranken|tier-?op|tierhalter|hundehaftpflicht|pferdehaftpflicht|pferde-?op|hunde-?op|petplan|agila|uelzener|hufschmied|hufpflege|hufbearbeitung|sattler|reitsport|pferdesport|loesdau|krämer pferd|kraemer pferd|kavalio|horze|equiva|waldhausen|pikeur|reitlehr|reitstall|reitverein|stallmiete|einstellerin|einsteller|pferdepension|pferdefutter|hundefutter|katzenfutter|futtermittel|tiernahrung|hundeschule|hundesteuer|tierheim|osteopath.*pferd|pferdephysio|zahnarzt.*pferd|pferdezahn/],
  ['essen',/lieferando|wolt|uber ?eats|restaurant|pizza|burger|mcdonald|starbucks|café|cafe|imbiss|kebab|döner|doener|sushi|vapiano|subway|kfc|bäckerei|baeckerei|backwerk/],
  ['abos',/netflix|spotify|disney|prime video|amazon prime|dazn|sky deutschland|apple\.com|itunes|google play|youtube|audible|playstation|xbox|patreon|openai|chatgpt|rtl\+|joyn/],
- ['abgaben',/stadtkasse|\bstadt\s|gemeinde\s?kasse|\bgemeinde\s|kreiskasse|amtskasse|landeshauptstadt|steueramt|finanzamt|grundsteuer|grundbesitzabgaben|hundesteuer|abfallgeb|müllgeb|muellgeb|abwasser|kfz-steuer|kraftfahrzeugsteuer|hauptzollamt|bundeskasse|rundfunk|ard zdf|beitragsservice/],
+ ['abgaben',/stadtkasse|\bstadt\s|gemeinde\s?kasse|\bgemeinde\s|kreiskasse|amtskasse|landeshauptstadt|steueramt|finanzamt|grundsteuer|grundbesitzabgaben|abfallgeb|müllgeb|muellgeb|abwasser|kfz-steuer|kraftfahrzeugsteuer|hauptzollamt|bundeskasse|rundfunk|ard zdf|beitragsservice/],
  ['wohnen',/miete|hausverwaltung|wohnungs|nebenkosten|stadtwerke|vattenfall|e\.on|eon energie|strom|gasag|enbw|tibber|octopus/],
  ['lebensmittel',/rewe|edeka|lidl|aldi|netto|penny|kaufland|globus|tegut|norma|bio company|denns|alnatura|marktkauf|hit markt|metzgerei|wasgau|famila/],
  ['mobil',/tankstelle|aral|shell|esso|jet tank|totalenergies|bvg|mvg|hvv|rmv|vbb|db vertrieb|deutsche bahn|db fernverkehr|flixbus|free now|uber|tier|lime|bolt|parkhaus|parken|deutschlandticket|adac|sixt|share now/],
@@ -285,10 +293,11 @@ const LIKELY=/versicherung|beitrag|adac|steuer|gebühr|gebuehr|abgabe|rundfunk|v
 const rhySelect=(k,sel,withPrompt)=>`<select data-rh="${esc(k)}" aria-label="Wie oft?" style="min-height:34px;padding:4px 6px;font-size:13px">${withPrompt?'<option value="">Wie oft?</option>':''}${RHY.map(r=>`<option value="${r.every}" ${r.every===sel?'selected':''}>${r.label}</option>`).join('')}</select>`;
 
 let storeOK=true;
-const blank=()=>({tx:[],rules:{},budgets:{},goal:null,fixOn:{},fixOff:{},manualFix:[],demo:false});
+const blank=()=>({tx:[],rules:{},budgets:{},goal:null,fixOn:{},fixOff:{},manualFix:[],customCats:[],ownRec:[],demo:false});
 let S=blank();
 try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(blank(),JSON.parse(raw))}catch(e){storeOK=false}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));storeOK=true}catch(e){storeOK=false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S,(k,v)=>k==='_k'||k==='_rk'?undefined:v));storeOK=true}catch(e){storeOK=false}};
+refreshCats();
 let UI={tab:'ueberblick',month:null,pending:[]};
 try{const t=localStorage.getItem(KEY+'.tab');if(t)UI.tab=t}catch(e){}
 
@@ -296,13 +305,30 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTim
 
 function pkey(t){const s=((t.payee||'').trim()||t.text||'').toLowerCase().replace(/[^a-zäöüß&+]+/g,' ').split(' ').filter(w=>w.length>1&&!STOP.has(w)).slice(0,2).join(' ');return s||'unbekannt'}
 function autoCat(t){
-  const k=pkey(t);if(S.rules[k])return S.rules[k];
+  const k=pkey(t);const ak=amtKey(k,t.amount);if(S.rules[ak]&&CAT[S.rules[ak]])return S.rules[ak];if(S.rules[k]&&CAT[S.rules[k]])return S.rules[k];
   const s=((t.payee||'')+' '+(t.text||'')).toLowerCase();
   for(const [c,re,pos] of RULES){if(pos&&t.amount<=0)continue;if(re.test(s))return c}
   return t.amount>0?'einnahmen':'sonst';
 }
 
-if((S.rv||0)<2&&S.tx.length){S.tx.forEach(t=>{if(!t.manual)t.cat=autoCat(t)});S.rv=2;save()}
+if((S.rv||0)<3&&S.tx.length){S.tx.forEach(t=>{if(!t.manual)t.cat=autoCat(t)});S.rv=3;save()}
+// Eigene wiederkehrende Buchungen bis heute anlegen (jeden Monat am gewählten Tag)
+function genOwn(){
+  let added=0;const now=iso(today);
+  for(const r of S.ownRec||[]){
+    let d=new Date(r.start+'T12:00:00');
+    for(let i=0;i<120;i++){
+      const y=d.getFullYear(),mo=d.getMonth(),dim=new Date(y,mo+1,0).getDate();
+      const ds=iso(new Date(y,mo,Math.min(r.day,dim)));
+      if(ds>now||(r.stop&&ds>r.stop))break;
+      const id='own:'+r.id+':'+ds.slice(0,7);
+      if(ds>=r.start&&!(S.skip||{})[id]&&!S.tx.some(t=>t.id===id)){S.tx.push({id,date:ds,amount:r.amount,payee:r.name,text:r.cash?'bar bezahlt · jeden Monat':'jeden Monat',cat:r.cat,manual:1,own:1,cash:!!r.cash,rec:r.id});added++}
+      d=new Date(y,mo+1,1,12);
+    }
+  }
+  if(added){S.tx.sort((a,b)=>b.date.localeCompare(a.date));save()}
+}
+genOwn();
 
 /* ---------- Beispieldaten ---------- */
 function demo(){
@@ -326,6 +352,8 @@ function demo(){
     if(k===4||k===1)add(D(15),-123.50,'Allianz Versicherungs-AG','Hausratversicherung Beitrag Quartal');
     if(k===3||k===0)add(D(15),-48.20,'Stadt Musterstadt','Grundsteuer B Quartal');
     if(k===2)add(D(9),-94,'ADAC e.V.','Mitgliedsbeitrag ADAC Plus');
+    add(D(16),-32.90,'Allianz Versicherungs-AG','Tierkrankenversicherung Pferd');
+    add(D(1+Math.floor(r()*dim)),-(25+r()*40),'Fressnapf','Kartenzahlung');
     for(let i=0;i<13;i++)add(D(1+Math.floor(r()*dim)),-(14+r()*68),pick(['REWE Markt','Lidl Dienstleistung','EDEKA Center','ALDI SUED','Kaufland']),'Kartenzahlung');
     for(let i=0;i<7;i++)add(D(1+Math.floor(r()*dim)),-(19+r()*24),pick(['Lieferando.de','Wolt','Lieferando.de']),'Bestellung');
     for(let i=0;i<4;i++)add(D(1+Math.floor(r()*dim)),-(24+r()*48),pick(['Restaurant Da Mario','Sushi Bar Kyoto','Café Liebling','Burgerei']),'Kartenzahlung');
@@ -354,8 +382,16 @@ function analyze(){
   const lastDate=tx.reduce((m,t)=>t.date>m?t.date:m,'0000-00-00');const rec=[],sugg=[];
   for(const k in groups){
     const g=groups[k];const neg=g.filter(t=>t.amount<0).length>=g.length/2;
-    const items=g.filter(t=>(t.amount<0)===neg&&CAT[t.cat]?.t!=='x').sort((x,y)=>x.date.localeCompare(y.date));
-    if(!items.length)continue;
+    const all=g.filter(t=>(t.amount<0)===neg&&CAT[t.cat]?.t!=='x');
+    if(!all.length)continue;
+    // Unterschiedliche Beträge beim selben Empfänger getrennt betrachten (z. B. Allianz Hausrat und Tierversicherung)
+    const sorted=[...all].sort((x,y)=>Math.abs(x.amount)-Math.abs(y.amount));const clusters=[];let cur=[];
+    for(const t of sorted){if(cur.length&&Math.abs(t.amount)>Math.abs(cur.at(-1).amount)*1.25+1){clusters.push(cur);cur=[]}cur.push(t)}clusters.push(cur);
+    for(const cl of clusters){
+    const items=cl.sort((x,y)=>x.date.localeCompare(y.date));
+    const kk=k;const k2=clusters.length>1?k+'#'+Math.round(median(items.map(t=>Math.abs(t.amount)))):k;
+    items.forEach(t=>t._rk=k2);
+    {const k=k2;
     const names={};items.forEach(t=>{const n=(t.payee||t.text||'').trim();names[n]=(names[n]||0)+1});
     const name=Object.entries(names).sort((x,y)=>y[1]-x[1])[0][0]||k;
     const amts=items.map(t=>Math.abs(t.amount));const medA=median(amts);const devA=medA?median(amts.map(x=>Math.abs(x-medA)))/medA:1;
@@ -377,14 +413,20 @@ function analyze(){
     }else if(neg&&!S.fixOff[k]&&items.length<=3&&medA>=10&&(LIKELY.test(((items.at(-1).payee||'')+' '+(items.at(-1).text||'')).toLowerCase())||['versich','abgaben','telefon','abos','kredit'].includes(items.at(-1).cat))){
       sugg.push({k,name,amount:medA,last,cat:items.at(-1).cat,n:items.length});
     }
+    }}
   }
   rec.sort((a,b)=>b.monthly-a.monthly);sugg.sort((a,b)=>b.amount-a.amount);
   const fixKeys=new Set(rec.filter(r=>r.on&&r.neg).map(r=>r.k));
   tx.forEach(t=>{const m=M[t.date.slice(0,7)];const ty=CAT[t.cat]?.t;
     if(ty==='in')m.inc+=t.amount;
-    else if(ty==='out'){const v=-t.amount;m.out+=v;m.cats[t.cat]=(m.cats[t.cat]||0)+v;
-      if(fixKeys.has(t._k))m.fix+=v;else{m.vcats[t.cat]=(m.vcats[t.cat]||0)+v;if(v>0&&v<15){m.small++;m.smallSum+=v}m.n++}}
+    else if(ty==='out'){const v=-t.amount;
+      // Bar bezahlt: das Geld wurde schon als Bargeld abgehoben, deshalb nur umbuchen
+      if(t.cash){m.cats[t.cat]=(m.cats[t.cat]||0)+v;m.cats.bargeld=(m.cats.bargeld||0)-v;
+        if(fixKeys.has(t._rk))m.fix+=v;else m.vcats[t.cat]=(m.vcats[t.cat]||0)+v;m.vcats.bargeld=(m.vcats.bargeld||0)-v;return}
+      m.out+=v;m.cats[t.cat]=(m.cats[t.cat]||0)+v;
+      if(fixKeys.has(t._rk))m.fix+=v;else{m.vcats[t.cat]=(m.vcats[t.cat]||0)+v;if(v>0&&v<15){m.small++;m.smallSum+=v}m.n++}}
     else m.spar+=-t.amount});
+  months.forEach(m=>{for(const o of [M[m].cats,M[m].vcats])if(o.bargeld<0)o.bargeld=0});
   months.forEach(m=>M[m].var=M[m].out-M[m].fix);
   const avgInc=mean(basis.map(m=>M[m].inc));
   const regInc=rec.filter(r=>r.on&&!r.neg).reduce((a,r)=>a+r.monthly,0);
@@ -530,10 +572,61 @@ function renderTx(){
   const list=S.tx.filter(t=>(all||t.date.startsWith(UI.month))&&(!fc||t.cat===fc)&&(!q||((t.payee||'')+' '+(t.text||'')).toLowerCase().includes(q)));
   const inc=list.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0),out=list.filter(t=>t.amount<0).reduce((a,t)=>a-t.amount,0);
   $('txsum').innerHTML=`${list.length} Umsätze · <span class="pos">+${f0(inc)}</span> · <span class="neg">−${f0(out)}</span>`;
-  $('txlist').innerHTML=list.slice(0,400).map(t=>`<div class="tx"><span class="d">${t.date.slice(8)}.${t.date.slice(5,7)}.${t.date.slice(2,4)}</span><div class="p"><b>${esc(t.payee||t.text||'–')}</b><span>${esc(t.payee?t.text:'')}</span></div><span class="a ${t.amount>0?'pos':''}">${t.amount>0?'+':''}${f2(t.amount)}</span><select data-id="${esc(t.id)}" aria-label="Kategorie">${catOptions(t.cat)}</select></div>`).join('')+(list.length>400?'<p class="mut small">Nur die ersten 400 werden angezeigt. Nutze die Suche.</p>':'')+(list.length?'':'<p class="mut">Keine Umsätze gefunden.</p>');
-  $('txlist').querySelectorAll('select').forEach(s=>s.onchange=()=>{const t=S.tx.find(x=>x.id===s.dataset.id);const k=pkey(t);S.rules[k]=s.value;let n=0;
-    S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k)){x.cat=s.value;n++}});t.manual=1;save();A=analyze();renderTx();toast(n>1?`Gemerkt: ${n} Umsätze von „${t.payee||k}“ sind jetzt ${CAT[s.value].n}.`:`Gemerkt für „${t.payee||k}“.`)});
+  $('txlist').innerHTML=list.slice(0,400).map(t=>`<div class="tx"><span class="d">${t.date.slice(8)}.${t.date.slice(5,7)}.${t.date.slice(2,4)}</span><div class="p"><b>${esc(t.payee||t.text||'–')}</b><span>${t.own?`<span class="tag" style="font-size:12px;padding:1px 6px;border:1px solid var(--line);border-radius:6px">${t.cash?'bar · ':''}selbst eingetragen</span> `:''}${esc(t.payee&&!t.own?t.text:'')}</span></div><span class="a ${t.amount>0?'pos':''}">${t.amount>0?'+':''}${f2(t.amount)}${t.own?` <button class="ghost" data-deltx="${esc(t.id)}" aria-label="Löschen" style="min-height:30px;padding:0 8px;font-size:13px">×</button>`:''}</span><select data-id="${esc(t.id)}" aria-label="Kategorie">${catOptions(t.cat)}</select></div>`).join('')+(list.length>400?'<p class="mut small">Nur die ersten 400 werden angezeigt. Nutze die Suche.</p>':'')+(list.length?'':'<p class="mut">Keine Umsätze gefunden.</p>');
+  $('txlist').querySelectorAll('select').forEach(s=>s.onchange=()=>{const t=S.tx.find(x=>x.id===s.dataset.id);const k=pkey(t);let n=0;
+    if(t.own){t.cat=s.value;(S.ownRec||[]).filter(r=>r.id===t.rec).forEach(r=>r.cat=s.value);save();A=analyze();renderTx();return toast('Gespeichert.')}
+    const mixed=MIXED.test(((t.payee||'')+' '+(t.text||'')).toLowerCase());
+    if(mixed){const ak=amtKey(k,t.amount);S.rules[ak]=s.value;S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k&&amtKey(k,x.amount)===ak)){x.cat=s.value;n++}})}
+    else{S.rules[k]=s.value;S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k)){x.cat=s.value;n++}})}
+    t.manual=1;save();A=analyze();renderTx();
+    toast(mixed?(n>1?`Gemerkt für ${n} Buchungen von „${t.payee||k}“ über ${f2(Math.abs(t.amount))}. Andere Beträge bleiben, wie sie sind.`:`Nur diese Buchung geändert. Bei „${t.payee||k}“ bezahlst du Verschiedenes.`):n>1?`Gemerkt: ${n} Umsätze von „${t.payee||k}“ sind jetzt ${CAT[s.value].n}.`:`Gemerkt für „${t.payee||k}“.`)});
+  $('txlist').querySelectorAll('[data-deltx]').forEach(b=>b.onclick=()=>{const t=S.tx.find(x=>x.id===b.dataset.deltx);if(!t)return;
+    if(t.rec&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Wirklich?';return toast('Löscht nur diesen Monat. Die Wiederholung beendest du oben unter „Eigene monatliche Buchungen“.')}
+    S.tx=S.tx.filter(x=>x!==t);if(t.rec){S.skip=S.skip||{};S.skip[t.id]=1}save();A=analyze();renderTx()});
+  renderOwn();
 }
+
+function renderOwn(){
+  const rs=S.ownRec||[];
+  $('ownBox').innerHTML=rs.length?`<div class="panel" style="margin-bottom:14px;padding:12px 14px"><b class="small">Eigene monatliche Buchungen</b>${rs.map(r=>`<div class="li" style="padding:8px 0"><div><b>${esc(r.name)}</b><div class="sub">jeden Monat am ${r.day}. · ${esc(CAT[r.cat]?.n||'')}${r.cash?' · bar':''}${r.stop?` · beendet ${fmtD(r.stop)}`:''}</div></div><div class="v">${f2(r.amount)}${r.stop?'':`<br><button class="ghost" data-stoprec="${r.id}" style="min-height:30px;padding:0 8px;font-size:13px">beenden</button>`}</div></div>`).join('')}</div>`:'';
+  $('ownBox').querySelectorAll('[data-stoprec]').forEach(b=>b.onclick=()=>{const r=S.ownRec.find(x=>x.id===b.dataset.stoprec);r.stop=iso(today);S.tx=S.tx.filter(t=>!(t.rec===r.id&&t.date>r.stop));save();A=analyze();renderTx();toast('Beendet. Ab nächstem Monat wird nichts mehr angelegt.')});
+}
+function modal(title,html,onMount){
+  const bg=document.createElement('div');bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center';
+  bg.innerHTML=`<div class="panel" role="dialog" aria-modal="true" style="width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px))"><h2 style="margin-bottom:12px">${esc(title)}</h2>${html}</div>`;
+  const close=()=>bg.remove();bg.onclick=e=>{if(e.target===bg)close()};document.body.append(bg);onMount(bg.firstElementChild,close);
+}
+function addCatForm(after){
+  modal('Kategorie anlegen',`<form id="cf" class="form" style="grid-template-columns:minmax(0,1fr)"><div><label for="cn">Name</label><input id="cn" required placeholder="z. B. Pferd, Hund, Urlaub"></div><button>Anlegen</button></form>`,(r,close)=>{
+    r.querySelector('#cf').onsubmit=e=>{e.preventDefault();const n=r.querySelector('#cn').value.trim();if(!n)return;
+      if(CATS.some(c=>c.n.toLowerCase()===n.toLowerCase()))return toast('Diese Kategorie gibt es schon.');
+      const id='c_'+Date.now().toString(36);(S.customCats=S.customCats||[]).push({id,n});refreshCats();save();close();toast(`Kategorie „${n}“ angelegt.`);$('fcat').innerHTML=catOptions($('fcat').value,1);after&&after(id)};
+    setTimeout(()=>r.querySelector('#cn').focus(),50);
+  });
+}
+function newTxForm(){
+  modal('Buchung anlegen',`<form id="nf" class="form" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+    <div style="grid-column:1/-1;display:flex;gap:8px"><label class="chk"><input type="radio" name="kind" value="out" checked> Ausgabe</label><label class="chk"><input type="radio" name="kind" value="in"> Einnahme</label></div>
+    <div><label for="na">Betrag €</label><input id="na" inputmode="decimal" required placeholder="z. B. 250"></div>
+    <div><label for="nd">Datum</label><input id="nd" type="date" required value="${iso(today)}"></div>
+    <div style="grid-column:1/-1"><label for="nn">Wofür?</label><input id="nn" required placeholder="z. B. Stallmiete bar, Hufschmied"></div>
+    <div style="grid-column:1/-1"><label for="nc">Kategorie</label><select id="nc">${catOptions('tiere')}</select></div>
+    <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="ncash" checked> Bar bezahlt (vom abgehobenen Geld)</label>
+    <label class="chk" style="grid-column:1/-1"><input type="checkbox" id="nrep"> Jeden Monat wiederholen</label>
+    <p class="hint" style="grid-column:1/-1;margin:0">„Bar bezahlt“ zieht den Betrag von deinen Bargeld-Abhebungen ab, damit nichts doppelt zählt. Wiederholte Buchungen legen sich jeden Monat am selben Tag von selbst an und zählen zu den Fixkosten.</p>
+    <button style="grid-column:1/-1">Speichern</button></form>`,(r,close)=>{
+    const q=s=>r.querySelector(s);
+    r.querySelectorAll('[name=kind]').forEach(x=>x.onchange=()=>{const inc=q('[name=kind]:checked').value==='in';q('#ncash').checked=!inc;q('#ncash').parentElement.hidden=inc;q('#nc').innerHTML=catOptions(inc?'einnahmen':'tiere')});
+    q('#nf').onsubmit=e=>{e.preventDefault();const a=num(q('#na').value);if(!(a>0))return toast('Bitte einen Betrag eingeben.');
+      const inc=q('[name=kind]:checked').value==='in',amount=Math.round((inc?a:-a)*100)/100,name=q('#nn').value.trim(),cat=q('#nc').value,cash=!inc&&q('#ncash').checked,date=q('#nd').value||iso(today);
+      if(q('#nrep').checked){const id=Date.now().toString(36);(S.ownRec=S.ownRec||[]).push({id,name,amount,cat,cash,day:+date.slice(8),start:date});
+        S.fixOn[pkey({payee:name})]={every:1};genOwn()}
+      else{S.tx.push({id:'own:'+Date.now().toString(36),date,amount,payee:name,text:cash?'bar bezahlt':'',cat,manual:1,own:1,cash});S.tx.sort((x,y)=>y.date.localeCompare(x.date))}
+      if(S.demo){S.demo=false}
+      save();close();A=analyze();UI.month=date.slice(0,7);render();toast(q('#nrep').checked?'Gespeichert. Wird jetzt jeden Monat angelegt.':'Gespeichert.')};
+  });
+}
+$('bNewTx').onclick=newTxForm;$('bNewCat').onclick=()=>addCatForm();
 
 /* ---------- Budgets ---------- */
 function renderBu(){
@@ -544,7 +637,18 @@ function renderBu(){
     <div class="sec" style="margin-top:26px"><div class="brow" style="padding-block:6px;border-bottom:2px solid var(--line)"><span class="small mut">Kategorie · ausgegeben im ${mLab(UI.month,1)} · Ø 3 Monate</span><span class="small mut" style="text-align:right">Budget €/Monat</span></div>
     ${outs.map(c=>{const v=cur.vcats[c.id]||0,b=+S.budgets[c.id]||0,pct=b?Math.min(100,v/b*100):0;
       return `<div class="brow"><div><b>${esc(c.n)}</b><div class="small mut">${f0(v)}${b?` von ${f0(b)} · <span class="${v>b?'neg':'pos'}">${v>b?f0(v-b)+' drüber':f0(b-v)+' übrig'}</span>`:''} · Ø ${f0(A.avgV[c.id])}</div></div><input inputmode="decimal" data-b="${c.id}" value="${b||''}" placeholder="–" aria-label="Budget ${esc(c.n)}">${b?`<div class="track"><div style="width:${pct}%;${v>b?'background:var(--warn)':''}"></div></div>`:''}</div>`}).join('')}
-    <p class="hint">Fixkosten (Miete, Abos, Verträge) sind hier herausgerechnet, damit Budgets nur das zeigen, was du beeinflussen kannst.</p></div>`;
+    <p class="hint">Fixkosten (Miete, Abos, Verträge) sind hier herausgerechnet, damit Budgets nur das zeigen, was du beeinflussen kannst.</p></div>
+    <div class="sec"><h2>Eigene Kategorien</h2><p class="small mut" style="margin:0 0 10px">Zum Beispiel „Pferd“ und „Hund“ getrennt, oder „Urlaub“. Umsätze ordnest du unter „Umsätze“ zu.</p>
+    ${(S.customCats||[]).map(c=>`<div class="brow" style="grid-template-columns:minmax(0,1fr) auto"><input value="${esc(c.n)}" data-rencat="${c.id}" aria-label="Name"><button class="ghost" data-delcat="${c.id}">Löschen</button></div>`).join('')||'<p class="small mut">Noch keine eigenen Kategorien.</p>'}
+    <button id="bAddCat" style="margin-top:10px">Kategorie anlegen</button></div>`;
+  $('bAddCat').onclick=()=>addCatForm(()=>renderBu());
+  $('bu').querySelectorAll('[data-rencat]').forEach(i=>i.onchange=()=>{const c=S.customCats.find(x=>x.id===i.dataset.rencat);const n=i.value.trim();if(n){c.n=n;refreshCats();save();toast('Umbenannt.')}});
+  $('bu').querySelectorAll('[data-delcat]').forEach(b=>b.onclick=()=>{
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Wirklich löschen?';b.className='danger';return}
+    const id=b.dataset.delcat;S.customCats=S.customCats.filter(c=>c.id!==id);
+    S.tx.forEach(t=>{if(t.cat===id){t.cat='sonst'}});(S.ownRec||[]).forEach(r=>{if(r.cat===id)r.cat='sonst'});
+    for(const k in S.rules)if(S.rules[k]===id)delete S.rules[k];delete S.budgets[id];
+    refreshCats();save();A=analyze();renderBu();toast('Gelöscht. Die Umsätze stehen jetzt unter „Sonstiges“.')});
   $('bu').querySelectorAll('[data-b]').forEach(i=>i.onchange=()=>{const v=num(i.value);if(v>0)S.budgets[i.dataset.b]=Math.round(v);else delete S.budgets[i.dataset.b];save();renderBu()});
   $('bSug').onclick=()=>{const tot=outs.reduce((a,c)=>a+A.avgV[c.id],0);const f=tot>0?Math.min(1,Math.max(0,A.free*.95)/tot):1;S.budgets={};
     outs.forEach(c=>{const v=A.avgV[c.id]*f;if(v>=10)S.budgets[c.id]=Math.max(10,Math.floor(v/10)*10)});save();renderBu();toast(f<1?`Budgets auf ${Math.round(f*100)} % deiner bisherigen Ausgaben gesetzt, damit sie in deinen Spielraum passen.`:'Budgets nach deinen bisherigen Ausgaben gesetzt.')};
@@ -632,9 +736,9 @@ const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};
 const backup=()=>JSON.stringify({app:'kontoklar',v:1,at:new Date().toISOString(),data:S});
 $('bExp').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backup()],{type:'application/json'}));a.download=`kontoklar-sicherung-${iso(today)}.json`;document.body.appendChild(a);a.click();a.remove();$('bMsg').textContent='Falls kein Download startet: „Als Text kopieren“ nutzen und in eine Notiz einfügen.'}catch(e){$('bMsg').textContent='Speichern nicht möglich. Nutze „Als Text kopieren“.'}};
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(backup());$('bMsg').textContent='Kopiert. Füge den Text in eine private Notiz ein.'}catch(e){$('bMsg').textContent='Kopieren nicht möglich in dieser Ansicht.'}};
-$('bImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.app!=='kontoklar')throw 0;S=Object.assign(blank(),j.data);save();UI.month=null;render();$('bMsg').textContent=`Sicherung vom ${new Date(j.at).toLocaleDateString('de-DE')} wiederhergestellt.`}catch(err){$('bMsg').textContent='Das ist keine gültige Kontoklar-Sicherung.'}e.target.value=''};
+$('bImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.app!=='kontoklar')throw 0;S=Object.assign(blank(),j.data);refreshCats();save();UI.month=null;render();$('bMsg').textContent=`Sicherung vom ${new Date(j.at).toLocaleDateString('de-DE')} wiederhergestellt.`}catch(err){$('bMsg').textContent='Das ist keine gültige Kontoklar-Sicherung.'}e.target.value=''};
 const askDel=()=>{$('delBox').innerHTML='<p class="small" style="margin:0 0 8px">Wirklich alles löschen? Das lässt sich nicht rückgängig machen.</p><button class="danger" id="bDel2">Ja, alles löschen</button> <button class="ghost" id="bDel3">Abbrechen</button>';
-  $('bDel2').onclick=()=>{S=blank();S.cleared=true;save();UI.month=null;resetDel();render();toast('Alle Daten gelöscht.')};$('bDel3').onclick=resetDel};
+  $('bDel2').onclick=()=>{S=blank();S.cleared=true;refreshCats();save();UI.month=null;resetDel();render();toast('Alle Daten gelöscht.')};$('bDel3').onclick=resetDel};
 const resetDel=()=>{$('delBox').innerHTML='<button class="ghost" id="bDel">Alle Daten löschen</button>';$('bDel').onclick=askDel};
 $('bDel').onclick=askDel;
 
@@ -650,7 +754,7 @@ if(!storeOK)toast('Speichern ist in dieser Ansicht nicht möglich. Mach vor dem 
 </script>
 
 <script>
-const APP_VERSION='30.11.2026 · 5';
+const APP_VERSION='30.11.2026 · 6';
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 {const v=document.getElementById('appVer');if(v)v.textContent='Version '+APP_VERSION;
  const u=document.getElementById('bUpd');if(u)u.onclick=async()=>{
