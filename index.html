@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#120d0b" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kontoklar">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Kontoklar</title>
+
+<style>
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+/* VOICE work: a calm, exact money tool for one person
+   IDEA a household ledger page: one line that splits your income into fix, saving, spending, rest
+   PICTURE the split bar of the month, overspending running past the income line in vermilion
+   COLOUR white / warm black, vermilion for spending, deep green for saving, ink for fixed costs
+   TYPE system sans only (no web fonts: nothing is loaded from the internet), heavy figures
+   LAYOUT laptop: big figure left, split bar full width, two columns below; phone: one column, tabs on top */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#151110,#f4eeea);--mut:light-dark(#625a55,#aaa09a);--line:light-dark(#e7e1dd,#2f2623);--soft:light-dark(#f7f3f0,#1c1512);--acc:light-dark(#e2400f,#ff6a3d);--fix:light-dark(#2d2725,#cfc6c0);--save:light-dark(#0b7a46,#3cc485);--warn:light-dark(#b3261e,#ff8a80);--rest:light-dark(#efe8e3,#2c2320);--inc:light-dark(#8a817c,#7d736d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 16px;min-height:44px;font-weight:600}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.ghost:hover{border-color:var(--ink)}
+button.danger{background:var(--warn);border-color:var(--warn);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 10px;min-height:44px}
+input:hover,select:hover{border-color:var(--mut)}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.top{padding-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.02em}
+.brand small{display:block;font-weight:500;font-size:13px;color:var(--mut);letter-spacing:0}
+.lock{display:inline-flex;gap:6px;align-items:center}
+.lock svg{width:14px;height:14px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+nav .in{display:flex;gap:4px;overflow-x:auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));scrollbar-width:none}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--mut);padding:12px 12px 9px;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.monthsel{display:flex;align-items:center;gap:6px}
+.monthsel button{padding:0;width:44px}
+h1{font-size:clamp(44px,8vw,80px);line-height:1;letter-spacing:-.03em;margin:4px 0 6px;font-weight:850;font-variant-numeric:tabular-nums}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px}
+h3{font-size:17px;margin:0 0 4px}
+.lead{font-size:17px;max-width:62ch;margin:0}
+.mut{color:var(--mut)}
+.small{font-size:14px}
+.neg{color:var(--warn)}
+.pos{color:var(--save)}
+.nowrap{white-space:nowrap}
+.heroGrid{display:grid;gap:20px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.heroGrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:end}}
+.status{border-left:3px solid var(--acc);padding:4px 0 4px 14px;font-size:17px}
+.status.ok{border-color:var(--save)}
+.split{margin-top:26px}
+.bar{position:relative;display:flex;height:64px;border-radius:6px;overflow:visible;gap:2px}
+.bar>div{height:100%;min-width:0;position:relative}
+.bar>div:first-child{border-radius:6px 0 0 6px}
+.bar>div:last-child{border-radius:0 6px 6px 0}
+.s-fix{background:var(--fix)}
+.s-save{background:var(--save)}
+.s-var{background:var(--acc)}
+.s-rest{background:var(--rest)}
+.s-over{background:repeating-linear-gradient(135deg,var(--warn) 0 6px,color-mix(in srgb,var(--warn) 55%,var(--bg)) 6px 10px)}
+.incline{position:absolute;top:-10px;bottom:-10px;width:2px;background:var(--ink)}
+.incline span{position:absolute;top:-22px;right:4px;font-size:13px;white-space:nowrap}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 20px;margin-top:14px}
+.legend div{display:grid;grid-template-columns:12px minmax(0,1fr);gap:0 8px;align-items:baseline}
+.legend i{width:12px;height:12px;border-radius:3px;display:block;transform:translateY(1px)}
+.legend b{font-size:20px;font-variant-numeric:tabular-nums;grid-column:2;white-space:nowrap}
+.legend span{font-size:14px;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.kpis>div{background:var(--bg);padding:14px 16px}
+.kpis b{display:block;font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis span{font-size:14px;color:var(--mut)}
+.cols{display:grid;gap:36px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.fig{position:relative;height:280px;margin-top:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-size:13px;fill:var(--mut)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:6px;font-size:13px;line-height:1.4;white-space:nowrap;z-index:3}
+.keys{display:flex;gap:16px;font-size:14px;color:var(--mut);flex-wrap:wrap}
+.keys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.rows{display:grid;gap:12px;margin-top:12px}
+.crow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.crow .nm{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{height:12px;background:var(--soft);border-radius:3px;position:relative}
+.track>div{height:100%;border-radius:0 3px 3px 0;background:var(--acc)}
+.track .bm{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.crow .v{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:15px}
+.list{border-top:1px solid var(--line);margin-top:10px}
+.li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.li .v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.li .sub{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li.off{opacity:.45}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut);margin:0}
+.chk input{min-height:0;width:20px;height:20px}
+.tips{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));margin-top:14px}
+.tipc{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tipc.w{border-left:4px solid var(--acc)}
+.tipc.g{border-left:4px solid var(--save)}
+.tipc p{margin:4px 0 0}
+.panel{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--bg)}
+.form{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));align-items:end}
+.txf{display:grid;gap:10px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;margin-bottom:10px}
+.tx{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto minmax(0,12em);gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.tx .d{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.tx .p{overflow:hidden}
+.tx .p b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .p span{display:block;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .a{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;font-weight:600}
+.tx select{min-height:38px;padding:6px 8px;font-size:14px;width:100%}
+@media(max-width:640px){.tx{grid-template-columns:minmax(0,1fr) auto}.tx .d{grid-column:1/-1;order:-1;margin-bottom:-4px}.tx select{grid-column:1/-1}.txf{grid-template-columns:minmax(0,1fr)}.crow{grid-template-columns:minmax(0,1fr) auto}.crow .track{grid-column:1/-1;order:3}}
+.brow{display:grid;grid-template-columns:minmax(0,1fr) 8em;gap:6px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.brow .track{grid-column:1/-1}
+.brow input{width:100%;text-align:right}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:28px 18px;text-align:center;background:var(--soft)}
+.drop.on{border-color:var(--acc)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;width:100%}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.goalbar{height:28px;background:var(--soft);border-radius:6px;overflow:hidden;margin:14px 0 6px}
+.goalbar div{height:100%;background:var(--save)}
+.banner{background:var(--soft);border-bottom:1px solid var(--line)}
+.banner .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;max-width:min(92vw,520px);font-size:15px;z-index:9}
+.sec{margin-top:40px}
+details{border-top:1px solid var(--line);padding:10px 0}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.empty{padding:40px 0}
+.hint{font-size:14px;color:var(--mut);margin-top:6px}
+</style>
+</head>
+<body>
+
+<div class="band wrap top">
+  <div class="brand">Kontoklar<small class="lock"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Deine Daten bleiben auf diesem Gerät</small></div>
+  <div class="monthsel"><button class="ghost" id="mPrev" aria-label="Vormonat">‹</button><select id="month" aria-label="Monat"></select><button class="ghost" id="mNext" aria-label="Nächster Monat">›</button></div>
+</div>
+<div class="banner band" id="demoBanner" hidden style="padding-block:10px"><div class="wrap"><span class="small">Du siehst Beispieldaten. Lade deine eigenen Kontoauszüge hoch, dann werden sie ersetzt.</span><button class="ghost" data-go="daten">Kontoauszug hochladen</button></div></div>
+<nav><div class="in" role="tablist">
+  <button role="tab" data-tab="ueberblick">Überblick</button>
+  <button role="tab" data-tab="umsaetze">Umsätze</button>
+  <button role="tab" data-tab="budgets">Budgets</button>
+  <button role="tab" data-tab="ziel">Sparziel</button>
+  <button role="tab" data-tab="daten">Import &amp; Daten</button>
+</div></nav>
+
+<main>
+<section id="v-ueberblick" class="band"><div class="wrap" id="ov"></div></section>
+
+<section id="v-umsaetze" class="band" hidden><div class="wrap">
+  <h2>Umsätze</h2>
+  <p class="mut small" style="margin:0 0 14px">Ändere eine Kategorie, und Kontoklar merkt sich das für alle Umsätze desselben Empfängers.</p>
+  <div class="txf">
+    <div><label for="q">Suche</label><input id="q" type="search" placeholder="Empfänger oder Verwendungszweck"></div>
+    <div><label for="fcat">Kategorie</label><select id="fcat"></select></div>
+    <label class="chk" style="margin-bottom:12px"><input type="checkbox" id="fall"> Alle Monate</label>
+  </div>
+  <div id="txsum" class="small mut"></div>
+  <div id="txlist"></div>
+</div></section>
+
+<section id="v-budgets" class="band" hidden><div class="wrap" id="bu"></div></section>
+<section id="v-ziel" class="band" hidden><div class="wrap" id="goal"></div></section>
+
+<section id="v-daten" class="band" hidden><div class="wrap">
+  <div class="cols">
+    <div>
+      <h2>Kontoauszug hochladen</h2>
+      <p class="lead">Exportiere deine Umsätze im Online-Banking als <b>CSV-Datei</b> und wähle sie hier aus. Die Datei wird nur in diesem Browser gelesen, nichts wird hochgeladen oder gesendet.</p>
+      <div class="drop" id="drop" style="margin-top:16px">
+        <p style="margin:0 0 12px">CSV-Datei hierher ziehen oder</p>
+        <label for="file" style="display:inline-block;margin:0"><span class="sr"></span></label>
+        <input type="file" id="file" accept=".csv,.txt,text/csv" multiple style="max-width:100%">
+        <p class="hint">Am besten die letzten 3 bis 6 Monate. Mehrere Dateien und Überschneidungen sind kein Problem: doppelte Buchungen werden erkannt.</p>
+      </div>
+      <div id="mapper"></div>
+    </div>
+    <div>
+      <h2>So kommst du an die CSV-Datei</h2>
+      <details open><summary>Sparkasse</summary><p class="small">Online-Banking → Umsätze → Zeitraum wählen → Export → „CSV-CAMT V2“ oder „CSV-MT940“.</p></details>
+      <details><summary>Volksbank / Raiffeisenbank</summary><p class="small">Umsätze → Zeitraum → Symbol „Export“ → CSV.</p></details>
+      <details><summary>ING</summary><p class="small">Girokonto → Umsätze → oben „Export“ → Zeitraum → CSV.</p></details>
+      <details><summary>DKB</summary><p class="small">Konto → Umsätze → Zeitraum filtern → „Umsätze herunterladen“ (CSV).</p></details>
+      <details><summary>Commerzbank / comdirect</summary><p class="small">Umsätze → Zeitraum → „Export“ bzw. „Umsätze exportieren“ → CSV.</p></details>
+      <details><summary>Deutsche Bank / Postbank</summary><p class="small">Umsatzanzeige → Zeitraum → „Export (CSV)“.</p></details>
+      <details><summary>N26</summary><p class="small">In der Web-App: Mein Konto → Kontoauszüge → „CSV herunterladen“.</p></details>
+      <details><summary>Nur PDF-Kontoauszüge?</summary><p class="small">PDFs kann Kontoklar nicht lesen. Fast jede Bank bietet im Online-Banking (oft nur am Computer) einen CSV-Export der Umsätze an. Am Handy: Seite in der Desktop-Ansicht öffnen.</p></details>
+    </div>
+  </div>
+  <div class="sec cols">
+    <div>
+      <h2>Sicherung</h2>
+      <p class="small mut">Deine Daten liegen nur im Speicher dieses Browsers. Wenn du den Browser-Verlauf samt Websitedaten löschst, sind sie weg. Mach deshalb ab und zu eine Sicherung.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+        <button id="bExp">Sicherung speichern</button>
+        <button class="ghost" id="bCopy">Als Text kopieren</button>
+        <label class="ghost" style="margin:0"><input type="file" id="bImp" accept=".json,application/json" style="max-width:220px"></label>
+      </div>
+      <div id="bMsg" class="hint"></div>
+    </div>
+    <div>
+      <h2>Alles löschen</h2>
+      <p class="small mut">Entfernt alle Umsätze, Budgets, Regeln und dein Sparziel von diesem Gerät.</p>
+      <div id="delBox" style="margin-top:10px"><button class="ghost" id="bDel">Alle Daten löschen</button></div>
+      <h3 style="margin-top:24px">Datenschutz</h3>
+      <p class="small mut" style="margin:0">Kontoklar enthält keinen Code, der Daten verschickt: keine Server, kein Tracking, keine Schriften oder Bilder aus dem Netz. Alles wird hier auf dem Gerät berechnet und im Browser-Speicher abgelegt.</p>
+    </div>
+  </div>
+</div></section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const KEY='kontoklar.v1';
+const CATS=[
+ {id:'gehalt',n:'Gehalt',t:'in'},{id:'einnahmen',n:'Sonstige Einnahmen',t:'in'},
+ {id:'wohnen',n:'Wohnen & Energie',t:'out'},{id:'lebensmittel',n:'Lebensmittel',t:'out'},
+ {id:'essen',n:'Restaurant & Lieferdienst',t:'out'},{id:'mobil',n:'Mobilität',t:'out'},
+ {id:'abos',n:'Abos & Streaming',t:'out'},{id:'telefon',n:'Handy & Internet',t:'out'},
+ {id:'versich',n:'Versicherungen',t:'out'},{id:'gesund',n:'Drogerie & Gesundheit',t:'out'},
+ {id:'shopping',n:'Shopping',t:'out'},{id:'freizeit',n:'Freizeit & Sport',t:'out'},
+ {id:'bargeld',n:'Bargeld',t:'out'},{id:'kredit',n:'Kredite & Raten',t:'out'},
+ {id:'sonst',n:'Sonstiges',t:'out'},{id:'spar',n:'Sparen & Umbuchung',t:'x'}];
+const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
+const RULES=[
+ ['spar',/sparplan|tagesgeld|trade republic|scalable|umbuchung|übertrag|uebertrag|eigenes konto|sparen|depot/],
+ ['gehalt',/gehalt|lohn|bezüge|bezuege|entgelt|besoldung/,1],
+ ['einnahmen',/kindergeld|familienkasse|elterngeld|erstattung finanzamt|steuererstattung/,1],
+ ['essen',/lieferando|wolt|uber ?eats|restaurant|pizza|burger|mcdonald|starbucks|café|cafe|imbiss|kebab|döner|doener|sushi|vapiano|subway|kfc|bäckerei|baeckerei|backwerk/],
+ ['abos',/netflix|spotify|disney|prime video|amazon prime|dazn|sky deutschland|apple\.com|itunes|google play|youtube|audible|playstation|xbox|patreon|openai|chatgpt|rtl\+|joyn/],
+ ['wohnen',/miete|hausverwaltung|wohnungs|nebenkosten|stadtwerke|vattenfall|e\.on|eon energie|strom|gasag|enbw|rundfunk|ard zdf|grundsteuer|tibber|octopus/],
+ ['lebensmittel',/rewe|edeka|lidl|aldi|netto|penny|kaufland|globus|tegut|norma|bio company|denns|alnatura|marktkauf|hit markt|metzgerei|wasgau|famila/],
+ ['mobil',/tankstelle|aral|shell|esso|jet tank|totalenergies|bvg|mvg|hvv|rmv|vbb|db vertrieb|deutsche bahn|db fernverkehr|flixbus|free now|uber|tier|lime|bolt|parkhaus|parken|deutschlandticket|adac|kfz-steuer|hauptzollamt|sixt|share now/],
+ ['telefon',/telekom|vodafone|o2 |telefonica|1&1|congstar|freenet|pyur|netcologne|ay yildiz|aldi talk|lidl connect/],
+ ['versich',/versicherung|allianz|huk|axa|ergo|devk|generali|signal iduna|haftpflicht|debeka|r\+v|lvm|cosmos/],
+ ['gesund',/dm-drogerie|dm drogerie|dm fil|rossmann|müller drog|apotheke|arzt|zahnarzt|fielmann|optik|physio/],
+ ['kredit',/kredit|darlehen|klarna|ratenkauf|ratenzahlung|finanzierung|santander|targobank|easycredit|paypal später/],
+ ['bargeld',/geldautomat|bargeld|auszahlung|atm |cash/],
+ ['freizeit',/kino|cinemaxx|fitness|mcfit|urban sports|gym|eventim|ticketmaster|steam|thalia|hugendubel|museum|schwimmbad|sportverein|verein/],
+ ['shopping',/amazon|zalando|otto|ebay|h&m|zara|ikea|mediamarkt|saturn|primark|about you|shein|temu|douglas|tchibo|decathlon|paypal|kleinanzeigen/]];
+const STOP=new Set('gmbh ag se kg co ohg ug mbh sagt danke sepa lastschrift ueberweisung überweisung gutschrift dauerauftrag kartenzahlung debitk girocard visa mastercard ec pos fil filiale und der die das de germany deutschland www com einzug folgelastschrift erstlastschrift basislastschrift'.split(' '));
+const EUR=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
+const EUR0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const f2=v=>EUR.format(v), f0=v=>EUR0.format(Math.round(v));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const today=new Date();
+const todayYM=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`;
+const MN=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const MNL=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const mLab=(m,long)=>(long?MNL:MN)[+m.slice(5)-1]+' '+m.slice(0,4);
+const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2};
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const mIndex=m=>+m.slice(0,4)*12+ +m.slice(5)-1;
+
+let storeOK=true;
+const blank=()=>({tx:[],rules:{},budgets:{},goal:null,fixOn:{},fixOff:{},manualFix:[],demo:false});
+let S=blank();
+try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(blank(),JSON.parse(raw))}catch(e){storeOK=false}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));storeOK=true}catch(e){storeOK=false}};
+let UI={tab:'ueberblick',month:null,pending:[]};
+try{const t=localStorage.getItem(KEY+'.tab');if(t)UI.tab=t}catch(e){}
+
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3800)}
+
+function pkey(t){const s=((t.payee||'').trim()||t.text||'').toLowerCase().replace(/[^a-zäöüß&+]+/g,' ').split(' ').filter(w=>w.length>1&&!STOP.has(w)).slice(0,2).join(' ');return s||'unbekannt'}
+function autoCat(t){
+  const k=pkey(t);if(S.rules[k])return S.rules[k];
+  const s=((t.payee||'')+' '+(t.text||'')).toLowerCase();
+  for(const [c,re,pos] of RULES){if(pos&&t.amount<=0)continue;if(re.test(s))return c}
+  return t.amount>0?'einnahmen':'sonst';
+}
+
+/* ---------- Beispieldaten ---------- */
+function demo(){
+  let seed=7;const r=()=>(seed=seed*16807%2147483647)/2147483647;
+  const pick=a=>a[Math.floor(r()*a.length)];const tx=[];
+  const add=(d,amount,payee,text)=>{if(d>today)return;tx.push({date:iso(d),amount:Math.round(amount*100)/100,payee,text})};
+  for(let k=4;k>=0;k--){
+    const y=today.getFullYear(),mo=today.getMonth()-k;const D=day=>new Date(y,mo,day);const dim=new Date(y,mo+1,0).getDate();
+    add(D(1),-1050,'Hausverwaltung Krause','Miete Wohnung 3.OG');
+    add(D(2),-58,'DB Vertrieb GmbH','Deutschlandticket Abo');
+    add(D(3),-84,'Stadtwerke','Abschlag Strom/Gas');
+    add(D(4),-39.99,'Vodafone GmbH','Mobilfunk Rechnung');
+    add(D(5),-17.99,'Netflix International','Netflix Abo');
+    add(D(6),-12.99,'Spotify AB','Spotify Premium');
+    add(D(8),-34.90,'McFit GmbH','Mitgliedsbeitrag');
+    add(D(10),-89,'Klarna Bank AB','Ratenkauf Rate');
+    add(D(12),-9.99,'Disney Plus','Abo');
+    add(D(15),-18.36,'Rundfunk ARD ZDF','Rundfunkbeitrag');
+    add(D(15),-11.40,'HUK-Coburg','Haftpflichtversicherung');
+    add(D(27),3184.50,'Muster Logistik GmbH','Gehalt '+MNL[(mo+12)%12]);
+    for(let i=0;i<13;i++)add(D(1+Math.floor(r()*dim)),-(14+r()*68),pick(['REWE Markt','Lidl Dienstleistung','EDEKA Center','ALDI SUED','Kaufland']),'Kartenzahlung');
+    for(let i=0;i<7;i++)add(D(1+Math.floor(r()*dim)),-(19+r()*24),pick(['Lieferando.de','Wolt','Lieferando.de']),'Bestellung');
+    for(let i=0;i<4;i++)add(D(1+Math.floor(r()*dim)),-(24+r()*48),pick(['Restaurant Da Mario','Sushi Bar Kyoto','Café Liebling','Burgerei']),'Kartenzahlung');
+    for(let i=0;i<9;i++)add(D(1+Math.floor(r()*dim)),-(3+r()*9),pick(['Starbucks','Backwerk','Bäckerei Schmidt']),'Kartenzahlung');
+    for(let i=0;i<7;i++)add(D(1+Math.floor(r()*dim)),-(12+r()*75),pick(['Amazon EU S.a.r.l.','PayPal Europe','Zalando SE']),'Bestellung');
+    for(let i=0;i<3;i++)add(D(1+Math.floor(r()*dim)),-(8+r()*26),pick(['dm-drogerie markt','Rossmann']),'Kartenzahlung');
+    add(D(1+Math.floor(r()*dim)),-pick([50,100,100]),'Geldautomat Sparkasse','Bargeldauszahlung');
+    add(D(1+Math.floor(r()*dim)),-(28+r()*30),'Aral Tankstelle','Kartenzahlung');
+    if(k%2)add(D(1+Math.floor(r()*dim)),-(38+r()*30),'CinemaxX','Kino & Snacks');
+  }
+  tx.forEach(t=>{t.id=hash(t);t.cat=autoCat(t)});
+  return tx.sort((a,b)=>b.date.localeCompare(a.date));
+}
+function iso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function hash(t){const s=t.date+'|'+t.amount.toFixed(2)+'|'+(t.payee||'').trim().toLowerCase()+'|'+(t.text||'').trim().toLowerCase().slice(0,60);let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+s.length}
+
+if(!S.tx.length&&!S.cleared){S=blank();S.tx=demo();S.demo=true;S.budgets={lebensmittel:400,essen:180,shopping:150,freizeit:80};
+  const d=new Date(today.getFullYear()+1,today.getMonth()+6,1);S.goal={name:'Notgroschen',target:3000,saved:250,date:iso(d)};}
+
+/* ---------- Analyse ---------- */
+function analyze(){
+  const tx=S.tx;const months=[...new Set(tx.map(t=>t.date.slice(0,7)))].sort();
+  const complete=months.filter(m=>m<todayYM);const basis=(complete.length?complete:months).slice(-3);
+  const M={};months.forEach(m=>M[m]={inc:0,out:0,fix:0,spar:0,cats:{},vcats:{},n:0,small:0,smallSum:0});
+  const groups={};tx.forEach(t=>{t._k=pkey(t);(groups[t._k]??=[]).push(t)});
+  const lastIdx=months.length?mIndex(months.at(-1)):0;const rec=[];
+  for(const k in groups){
+    const g=groups[k];const neg=g.filter(t=>t.amount<0).length>=g.length/2;
+    const items=g.filter(t=>(t.amount<0)===neg&&CAT[t.cat]?.t!=='x');if(items.length<2)continue;
+    const byM={};items.forEach(t=>{const m=t.date.slice(0,7);byM[m]=(byM[m]||0)+Math.abs(t.amount)});
+    const ms=Object.keys(byM).sort();const span=lastIdx-mIndex(ms[0])+1;
+    const sums=Object.values(byM);const med=median(sums);const dev=med?median(sums.map(a=>Math.abs(a-med)))/med:1;
+    const recent=lastIdx-mIndex(ms.at(-1))<=1;
+    const auto=ms.length>=2&&ms.length>=Math.floor(span*.75)&&items.length/ms.length<=1.5&&dev<=.2&&recent;
+    if(!auto&&!S.fixOn[k])continue;
+    const names={};items.forEach(t=>{const n=(t.payee||t.text||'').trim();names[n]=(names[n]||0)+1});
+    const name=Object.entries(names).sort((a,b)=>b[1]-a[1])[0][0];
+    rec.push({k,name,neg,monthly:med,n:ms.length,last:items.map(t=>t.date).sort().at(-1),cat:items[0].cat,on:S.fixOn[k]?true:!S.fixOff[k]});
+  }
+  rec.sort((a,b)=>b.monthly-a.monthly);
+  const fixKeys=new Set(rec.filter(r=>r.on&&r.neg).map(r=>r.k));
+  tx.forEach(t=>{const m=M[t.date.slice(0,7)];const ty=CAT[t.cat]?.t;
+    if(ty==='in')m.inc+=t.amount;
+    else if(ty==='out'){const v=-t.amount;m.out+=v;m.cats[t.cat]=(m.cats[t.cat]||0)+v;
+      if(fixKeys.has(t._k))m.fix+=v;else{m.vcats[t.cat]=(m.vcats[t.cat]||0)+v;if(v>0&&v<15){m.small++;m.smallSum+=v}m.n++}}
+    else m.spar+=-t.amount});
+  months.forEach(m=>M[m].var=M[m].out-M[m].fix);
+  const avgInc=mean(basis.map(m=>M[m].inc));
+  const regInc=rec.filter(r=>r.on&&!r.neg).reduce((a,r)=>a+r.monthly,0);
+  const income=regInc>=avgInc*.5&&regInc>0?regInc:avgInc;
+  const manual=S.manualFix.reduce((a,x)=>a+x.amount/x.every,0);
+  const fixed=rec.filter(r=>r.on&&r.neg).reduce((a,r)=>a+r.monthly,0)+manual;
+  const saving=goalRate();
+  const free=income-fixed-saving;
+  const avgVar=mean(basis.map(m=>M[m].var));
+  const avgV={};CATS.forEach(c=>avgV[c.id]=mean(basis.map(m=>M[m].vcats[c.id]||0)));
+  const avgC={};CATS.forEach(c=>avgC[c.id]=mean(basis.map(m=>M[m].cats[c.id]||0)));
+  return {months,basis,M,rec,income,regInc,avgInc,fixed,manual,saving,free,avgVar,avgV,avgC,sparAvg:mean(basis.map(m=>M[m].spar))};
+}
+function goalRate(){const g=S.goal;if(!g||!g.target)return 0;const rest=Math.max(0,g.target-(g.saved||0));if(!rest)return 0;
+  const d=g.date?new Date(g.date):null;let n=d?(d.getFullYear()-today.getFullYear())*12+d.getMonth()-today.getMonth():12;n=Math.max(1,n);return g.rate>0?g.rate:rest/n}
+
+/* ---------- Render ---------- */
+let A;
+function render(){
+  A=analyze();
+  try{localStorage.setItem(KEY+'.tab',UI.tab)}catch(e){}
+  if(!UI.month||!A.months.includes(UI.month))UI.month=A.months.at(-1)||todayYM;
+  $('month').innerHTML=(A.months.length?A.months:[todayYM]).map(m=>`<option value="${m}" ${m===UI.month?'selected':''}>${mLab(m,1)}</option>`).join('');
+  $('demoBanner').hidden=!S.demo;
+  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===UI.tab));
+  document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+UI.tab);
+  ({ueberblick:renderOv,umsaetze:renderTx,budgets:renderBu,ziel:renderGoal,daten:()=>{}})[UI.tab]();
+}
+
+function renderOv(){
+  const el=$('ov');
+  if(!S.tx.length){el.innerHTML=`<div class="empty"><h2>Noch keine Umsätze</h2><p class="lead">Lade einen Kontoauszug als CSV hoch. Danach siehst du hier, wie viel du jeden Monat frei ausgeben kannst.</p><p><button data-go="daten">Kontoauszug hochladen</button> <button class="ghost" id="bDemo">Beispieldaten ansehen</button></p></div>`;$('bDemo').onclick=()=>{S=blank();S.tx=demo();S.demo=true;save();render()};return}
+  const m=UI.month,cur=A.M[m]||{inc:0,out:0,fix:0,var:0,cats:{},vcats:{}};
+  const isNow=m===todayYM;const dim=new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+  const left=A.free-cur.var;let status,ok=left>=0;
+  if(isNow){const days=dim-today.getDate()+1;
+    status=ok?`Im ${MNL[+m.slice(5)-1]} hast du bisher <b>${f0(cur.var)}</b> frei ausgegeben. Übrig: <b>${f0(left)}</b> für noch ${days} ${days===1?'Tag':'Tage'}, also <b>${f0(left/days)} pro Tag</b>.`
+      :`Im ${MNL[+m.slice(5)-1]} hast du schon <b>${f0(cur.var)}</b> frei ausgegeben und liegst <b class="neg">${f0(-left)} über</b> deinem Spielraum. Bis Monatsende möglichst nur noch das Nötigste.`;
+  }else status=ok?`Im ${mLab(m,1)} hast du <b>${f0(cur.var)}</b> frei ausgegeben, <b class="pos">${f0(left)} weniger</b> als dein Spielraum.`
+      :`Im ${mLab(m,1)} hast du <b>${f0(cur.var)}</b> frei ausgegeben, <b class="neg">${f0(-left)} mehr</b> als dein Spielraum.`;
+  const inc=A.income,parts=[['s-fix','Fixkosten',A.fixed],['s-save','Sparziel',A.saving],['s-var','Frei ausgegeben',cur.var]];
+  const used=A.fixed+A.saving+cur.var,scale=Math.max(inc,used)||1;
+  const restV=Math.max(0,inc-used),overV=Math.max(0,used-inc);
+  let segs=parts.filter(p=>p[2]>0).map(p=>`<div class="${p[0]}" style="flex:0 0 calc(${p[2]/scale*100}% - 2px)" title="${p[1]}: ${f0(p[2])}"></div>`).join('');
+  if(restV>0)segs+=`<div class="s-rest" style="flex:1 1 0" title="Noch frei: ${f0(restV)}"></div>`;
+  const incPos=inc/scale*100;
+  el.innerHTML=`
+  <div class="heroGrid">
+    <div><p class="lead mut" style="margin:0">Das kannst du jeden Monat frei ausgeben</p>
+      <h1>${f0(A.free)}</h1>
+      <p class="lead">Das sind <b>${f0(A.free/4.33)} pro Woche</b>. Gerechnet aus ${A.regInc>0?'regelmäßigem':'durchschnittlichem'} Einkommen ${f0(A.income)} minus Fixkosten ${f0(A.fixed)}${A.saving?` minus Sparziel ${f0(A.saving)}`:''}.</p></div>
+    <div class="status ${ok?'ok':''}">${status}</div>
+  </div>
+  <div class="split"><h3 style="margin-bottom:28px">So verteilt sich dein Einkommen im ${mLab(m,1)}</h3>
+    <div class="bar" role="img" aria-label="Einkommen ${f0(inc)}, Fixkosten ${f0(A.fixed)}, Sparziel ${f0(A.saving)}, frei ausgegeben ${f0(cur.var)}">${segs}${overV>0?`<div class="incline" style="left:calc(${incPos}% - 1px)"><span>Einkommen ${f0(inc)}</span></div>`:''}</div>
+    ${overV>0?`<div style="margin-left:${incPos}%;border-top:4px solid var(--warn);margin-top:6px"></div><p class="small neg" style="margin:4px 0 0;text-align:right">${f0(overV)} mehr ausgegeben als reinkommt</p>`:''}
+    <div class="legend">
+      <div><i class="s-fix"></i><b>${f0(A.fixed)}</b><span>Fixkosten / Monat</span></div>
+      <div><i class="s-save"></i><b>${f0(A.saving)}</b><span>Sparziel / Monat</span></div>
+      <div><i class="s-var"></i><b>${f0(cur.var)}</b><span>Frei ausgegeben</span></div>
+      <div><i class="${overV>0?'s-over':'s-rest'}"></i><b>${f0(overV>0?-overV:restV)}</b><span>${overV>0?'Fehlbetrag':'Noch frei'}</span></div>
+    </div></div>
+  <div class="sec kpis">${kpi('Einnahmen',cur.inc,'inc')}${kpi('Ausgaben',cur.out,'out')}${kpi('Saldo',cur.inc-cur.out,'bal')}<div><span>Ø frei ausgegeben (${A.basis.length} Mon.)</span><b>${f0(A.avgVar)}</b><span class="${A.avgVar>A.free?'neg':'pos'}">${A.avgVar>A.free?f0(A.avgVar-A.free)+' über Spielraum':f0(A.free-A.avgVar)+' unter Spielraum'}</span></div></div>
+  <div class="sec cols">
+    <div><h2>Einnahmen und Ausgaben</h2><div class="keys"><span><i style="background:var(--inc)"></i>Einnahmen</span><span><i style="background:var(--acc)"></i>Ausgaben</span><span>Tippe auf einen Monat zum Auswählen</span></div><div class="fig" id="mchart"></div></div>
+    <div><h2>Wofür dein Geld im ${MN[+m.slice(5)-1]} ging</h2><p class="small mut" style="margin:0">Strich = dein Budget</p><div class="rows">${catRows(cur)}</div></div>
+  </div>
+  <div class="sec cols">
+    <div><h2>Fixkosten: ${f0(A.fixed)} im Monat</h2><p class="small mut" style="margin:0">Automatisch erkannt, weil sie jeden Monat ähnlich wiederkommen. Das sind <b>${f0(A.fixed*12)} im Jahr</b>. Haken entfernen, wenn etwas nicht fix ist.</p>
+      <div class="list">${A.rec.filter(r=>r.neg).map(recRow).join('')||'<p class="mut small">Noch nichts erkannt. Dafür braucht es Umsätze aus mindestens zwei Monaten.</p>'}
+      ${S.manualFix.map((x,i)=>`<div class="li"><div><b>${esc(x.name)}</b><div class="sub">${x.every===12?'jährlich':x.every===3?'vierteljährlich':'monatlich'} ${f2(x.amount)} · selbst eingetragen</div></div><div class="v">${f2(x.amount/x.every)}<br><button class="ghost" style="min-height:32px;padding:2px 8px;font-size:13px" data-delfix="${i}">entfernen</button></div></div>`).join('')}</div>
+      <details><summary>Jährliche oder vierteljährliche Zahlung hinzufügen</summary>
+        <form id="fixForm" class="form" style="margin-top:10px"><div><label for="fxN">Name</label><input id="fxN" required placeholder="z. B. Kfz-Versicherung"></div><div><label for="fxA">Betrag €</label><input id="fxA" required inputmode="decimal"></div><div><label for="fxE">Rhythmus</label><select id="fxE"><option value="12">jährlich</option><option value="3">vierteljährlich</option><option value="1">monatlich</option></select></div><button>Hinzufügen</button></form></details>
+    </div>
+    <div><h2>Regelmäßige Einnahmen</h2><div class="list">${A.rec.filter(r=>!r.neg).map(recRow).join('')||`<p class="mut small">Kein regelmäßiges Einkommen erkannt. Gerechnet wird mit deinem Durchschnitt von ${f0(A.avgInc)}.</p>`}</div>
+      <h2 style="margin-top:30px">Was du jetzt tun kannst</h2><div class="tips" style="grid-template-columns:minmax(0,1fr)">${insights().map(t=>`<div class="tipc ${t[0]}"><h3>${t[1]}</h3><p>${t[2]}</p></div>`).join('')}</div>
+    </div>
+  </div>`;
+  drawMonths();
+  el.querySelectorAll('[data-fix]').forEach(c=>c.onchange=()=>{const k=c.dataset.fix;if(c.checked){delete S.fixOff[k]}else{S.fixOff[k]=1;delete S.fixOn[k]}save();render()});
+  el.querySelectorAll('[data-delfix]').forEach(b=>b.onclick=()=>{S.manualFix.splice(+b.dataset.delfix,1);save();render()});
+  $('fixForm').onsubmit=e=>{e.preventDefault();const a=num($('fxA').value);if(!(a>0))return toast('Bitte einen Betrag eingeben.');S.manualFix.push({name:$('fxN').value.trim(),amount:a,every:+$('fxE').value});save();render()};
+}
+function kpi(lab,v,kind){const pm=A.months[A.months.indexOf(UI.month)-1];let d='';
+  if(pm){const p=A.M[pm];const pv=kind==='inc'?p.inc:kind==='out'?p.out:p.inc-p.out;const diff=v-pv;d=`<span>${diff>=0?'+':'−'}${f0(Math.abs(diff))} zum Vormonat</span>`}
+  return `<div><span>${lab}</span><b class="${kind==='bal'?(v<0?'neg':'pos'):''}">${f0(v)}</b>${d}</div>`}
+function recRow(r){return `<div class="li ${r.on?'':'off'}"><div><b>${esc(r.name.slice(0,40))}</b><div class="sub">${esc(CAT[r.cat]?.n||'')} · ${r.n} Monate · zuletzt ${r.last.slice(8)}.${r.last.slice(5,7)}.</div></div><div class="v">${f2(r.monthly)}<label class="chk" style="justify-content:flex-end"><input type="checkbox" data-fix="${esc(r.k)}" ${r.on?'checked':''}>${r.neg?'fix':'regelmäßig'}</label></div></div>`}
+function catRows(cur){
+  const ent=Object.entries(cur.cats).filter(e=>e[1]>0.5).sort((a,b)=>b[1]-a[1]);if(!ent.length)return '<p class="mut">Keine Ausgaben in diesem Monat.</p>';
+  const mx=Math.max(...ent.map(e=>Math.max(e[1],S.budgets[e[0]]||0)));
+  return ent.map(([c,v])=>{const b=S.budgets[c];const over=b&&v>b;
+    return `<div class="crow"><span class="nm" title="${esc(CAT[c]?.n)}">${esc(CAT[c]?.n||c)}</span><div class="track"><div style="width:${v/mx*100}%;${over?'background:var(--warn)':''}"></div>${b?`<span class="bm" style="left:${b/mx*100}%"></span>`:''}</div><span class="v">${f0(v)}${b?`<span class="mut"> / ${f0(b)}</span>`:''}</span></div>`}).join('');
+}
+function drawMonths(){
+  const box=$('mchart');if(!box)return;const ms=A.months.slice(-12);
+  const draw=()=>{const W=box.clientWidth,H=box.clientHeight,ml=8,mr=8,mt=26,mb=28;if(!W)return;
+    const mx=Math.max(1,...ms.map(m=>Math.max(A.M[m].inc,A.M[m].out)));const step=Math.pow(10,Math.floor(Math.log10(mx)));const top=Math.ceil(mx/step)*step;
+    const y=v=>mt+(H-mt-mb)*(1-v/top);const gw=(W-ml-mr)/ms.length;const bw=Math.min(28,gw*.32);
+    let s=`<line x1="${ml}" x2="${W-mr}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><line x1="${ml}" x2="${W-mr}" y1="${y(top/2)}" y2="${y(top/2)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${ml}" y="${y(top/2)-6}">${f0(top/2)}</text><text x="${ml}" y="${y(top)+4}">${f0(top)}</text>`;
+    ms.forEach((m,i)=>{const cx=ml+gw*i+gw/2,d=A.M[m];const sel=m===UI.month;
+      s+=`<g data-i="${i}" style="cursor:pointer">${sel?`<rect x="${cx-gw/2+2}" y="${mt-6}" width="${gw-4}" height="${H-mt-mb+6}" fill="var(--soft)" rx="6"/>`:''}
+      <rect x="${cx-bw-1}" y="${y(d.inc)}" width="${bw}" height="${Math.max(0,y(0)-y(d.inc))}" fill="var(--inc)" rx="3"/>
+      <rect x="${cx+1}" y="${y(d.out)}" width="${bw}" height="${Math.max(0,y(0)-y(d.out))}" fill="${d.out>d.inc?'var(--warn)':'var(--acc)'}" rx="3"/>
+      <text x="${cx}" y="${H-8}" text-anchor="middle" style="${sel?'fill:var(--ink);font-weight:700':''}">${(W<520&&ms.length>6&&i%2&&!sel)?'':MN[+m.slice(5)-1]}</text>
+      <rect x="${cx-gw/2}" y="0" width="${gw}" height="${H}" fill="transparent"/></g>`});
+    box.innerHTML=`<svg>${s}</svg><div class="tip" hidden></div>`;
+    const tip=box.querySelector('.tip');
+    box.querySelectorAll('g[data-i]').forEach(g=>{const m=ms[+g.dataset.i],d=A.M[m];
+      g.onpointerenter=()=>{tip.hidden=false;tip.innerHTML=`<b>${mLab(m,1)}</b><br>Einnahmen ${f0(d.inc)}<br>Ausgaben ${f0(d.out)}<br>Saldo ${f0(d.inc-d.out)}`;const cx=ml+gw*(+g.dataset.i)+gw/2;tip.style.left=Math.min(Math.max(0,cx-70),W-150)+'px';tip.style.top='0px'};
+      g.onpointerleave=()=>tip.hidden=true;g.onclick=()=>{UI.month=m;render()}})};
+  draw();if(drawMonths.ro)drawMonths.ro.disconnect();drawMonths.ro=new ResizeObserver(draw);drawMonths.ro.observe(box);
+}
+function insights(){
+  const out=[];const gap=A.avgVar-A.free;
+  if(gap>0)out.push(['w','Hier entsteht dein Minus',`Du gibst im Schnitt <b>${f0(A.avgVar)}</b> frei aus, dein Spielraum ist aber <b>${f0(A.free)}</b>. Das ist eine Lücke von <b>${f0(gap)} pro Monat</b>${A.saving?' (inklusive Sparziel)':''}. Die schließt du am schnellsten bei den Posten unten.`]);
+  else out.push(['g','Dein Plan geht auf',`Im Schnitt bleibst du ${f0(-gap)} unter deinem Spielraum. Erhöhe dein Sparziel oder lass den Rest bewusst als Puffer stehen.`]);
+  const top=Object.entries(A.avgV).filter(e=>CAT[e[0]].t==='out'&&e[1]>20).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  if(top.length){const cut=top.reduce((a,e)=>a+e[1]*.2,0);out.push(['w','Deine größten Hebel',`${top.map(e=>`${esc(CAT[e[0]].n)} (Ø ${f0(e[1])})`).join(', ')}. Schon 20 % weniger hier bringen <b>${f0(cut)} im Monat</b>, ${f0(cut*12)} im Jahr. Lege dafür unter „Budgets“ feste Grenzen fest.`])}
+  const abos=A.rec.filter(r=>r.on&&r.neg&&r.cat==='abos');
+  if(abos.length)out.push(['w',`${abos.length} Abos kosten ${f0(abos.reduce((a,r)=>a+r.monthly,0)*12)} im Jahr`,`${abos.map(r=>esc(r.name.split(' ')[0])).join(', ')}. Frag dich bei jedem: Habe ich es diese Woche genutzt? Kündige, was du nicht vermissen würdest. Du kannst es jederzeit wieder abschließen.`]);
+  if((A.avgV.essen||0)>120)out.push(['w','Essen bestellen und auswärts',`Ø ${f0(A.avgV.essen)} pro Monat, also ${f0(A.avgV.essen*12)} im Jahr. Ein Ansatz: zweimal pro Woche vorkochen und Bestellen auf einen festen Tag legen.`]);
+  const bm=A.basis.map(m=>A.M[m]);const sn=mean(bm.map(x=>x.small)),ss=mean(bm.map(x=>x.smallSum));
+  if(sn>=12)out.push(['w','Kleinvieh macht auch Mist',`Rund ${Math.round(sn)} Käufe unter 15 € pro Monat, zusammen ${f0(ss)}. Kaffee, Snacks, Kleinkram: einzeln harmlos, zusammen ein großer Posten.`]);
+  if((A.avgC.kredit||0)>0)out.push(['w','Raten und Ratenkäufe',`${f0(A.avgC.kredit)} pro Monat gehen in Raten. Keine neuen Käufe auf Raten (Klarna, PayPal „Später bezahlen“), bis die alten abbezahlt sind.`]);
+  if((A.avgC.bargeld||0)>80)out.push(['w','Bargeld ist ein blinder Fleck',`Ø ${f0(A.avgC.bargeld)} pro Monat abgehoben. Wofür es ausgegeben wird, sieht Kontoklar nicht. Wenn möglich mit Karte zahlen.`]);
+  if(A.income>0){const n=A.fixed/A.income*100,v=A.avgVar/A.income*100,sv=Math.max(0,100-n-v);
+    out.push(['','Die 50-30-20-Regel als Kompass',`Faustregel: höchstens 50 % für Fixes, 30 % für Freies, 20 % sparen. Bei dir: <b>${Math.round(n)} %</b> fix, <b>${Math.round(v)} %</b> frei, <b>${Math.round(sv)} %</b> übrig.${n>50?' Deine Fixkosten sind hoch: Prüfe Handyvertrag, Versicherungen und Strom auf günstigere Tarife.':''}`])}
+  out.push(['g','Zahl dich zuerst',`Richte am Tag nach dem Gehalt einen Dauerauftrag über ${f0(A.saving||100)} auf ein Tagesgeldkonto ein. Was weg ist, wird nicht ausgegeben. Überweise dir außerdem deinen Wochenbetrag von ${f0(Math.max(0,A.free/4.33))} und schau einmal pro Woche hier rein.`]);
+  return out;
+}
+
+/* ---------- Umsätze ---------- */
+function catOptions(sel,withAll){return (withAll?'<option value="">Alle Kategorien</option>':'')+CATS.map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.n)}</option>`).join('')}
+function renderTx(){
+  if(!$('fcat').options.length)$('fcat').innerHTML=catOptions('',1);
+  const q=$('q').value.trim().toLowerCase(),fc=$('fcat').value,all=$('fall').checked;
+  const list=S.tx.filter(t=>(all||t.date.startsWith(UI.month))&&(!fc||t.cat===fc)&&(!q||((t.payee||'')+' '+(t.text||'')).toLowerCase().includes(q)));
+  const inc=list.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0),out=list.filter(t=>t.amount<0).reduce((a,t)=>a-t.amount,0);
+  $('txsum').innerHTML=`${list.length} Umsätze · <span class="pos">+${f0(inc)}</span> · <span class="neg">−${f0(out)}</span>`;
+  $('txlist').innerHTML=list.slice(0,400).map(t=>`<div class="tx"><span class="d">${t.date.slice(8)}.${t.date.slice(5,7)}.${t.date.slice(2,4)}</span><div class="p"><b>${esc(t.payee||t.text||'–')}</b><span>${esc(t.payee?t.text:'')}</span></div><span class="a ${t.amount>0?'pos':''}">${t.amount>0?'+':''}${f2(t.amount)}</span><select data-id="${esc(t.id)}" aria-label="Kategorie">${catOptions(t.cat)}</select></div>`).join('')+(list.length>400?'<p class="mut small">Nur die ersten 400 werden angezeigt. Nutze die Suche.</p>':'')+(list.length?'':'<p class="mut">Keine Umsätze gefunden.</p>');
+  $('txlist').querySelectorAll('select').forEach(s=>s.onchange=()=>{const t=S.tx.find(x=>x.id===s.dataset.id);const k=pkey(t);S.rules[k]=s.value;let n=0;
+    S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k)){x.cat=s.value;n++}});t.manual=1;save();A=analyze();renderTx();toast(n>1?`Gemerkt: ${n} Umsätze von „${t.payee||k}“ sind jetzt ${CAT[s.value].n}.`:`Gemerkt für „${t.payee||k}“.`)});
+}
+
+/* ---------- Budgets ---------- */
+function renderBu(){
+  const cur=A.M[UI.month]||{cats:{},vcats:{}};const outs=CATS.filter(c=>c.t==='out');
+  const sum=outs.reduce((a,c)=>a+(+S.budgets[c.id]||0),0);const diff=A.free-sum;
+  $('bu').innerHTML=`<div class="heroGrid"><div><h2>Budgets für deine freien Ausgaben</h2><p class="lead">Fixkosten laufen sowieso. Budgets brauchst du für alles, was du jeden Tag neu entscheidest. Zusammen sollten sie deinen Spielraum von <b>${f0(A.free)}</b> nicht übersteigen.</p></div>
+    <div class="status ${diff>=0?'ok':''}">Budgets zusammen: <b>${f0(sum)}</b>. ${diff>=0?`Passt, <b class="pos">${f0(diff)}</b> bleiben als Puffer.`:`Das sind <b class="neg">${f0(-diff)} zu viel</b>. Kürze einzelne Budgets.`}<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button id="bSug">Vorschlag aus meinen Daten</button><button class="ghost" id="bClr">Alle leeren</button></div></div></div>
+    <div class="sec" style="margin-top:26px"><div class="brow" style="padding-block:6px;border-bottom:2px solid var(--line)"><span class="small mut">Kategorie · ausgegeben im ${mLab(UI.month,1)} · Ø 3 Monate</span><span class="small mut" style="text-align:right">Budget €/Monat</span></div>
+    ${outs.map(c=>{const v=cur.vcats[c.id]||0,b=+S.budgets[c.id]||0,pct=b?Math.min(100,v/b*100):0;
+      return `<div class="brow"><div><b>${esc(c.n)}</b><div class="small mut">${f0(v)}${b?` von ${f0(b)} · <span class="${v>b?'neg':'pos'}">${v>b?f0(v-b)+' drüber':f0(b-v)+' übrig'}</span>`:''} · Ø ${f0(A.avgV[c.id])}</div></div><input inputmode="decimal" data-b="${c.id}" value="${b||''}" placeholder="–" aria-label="Budget ${esc(c.n)}">${b?`<div class="track"><div style="width:${pct}%;${v>b?'background:var(--warn)':''}"></div></div>`:''}</div>`}).join('')}
+    <p class="hint">Fixkosten (Miete, Abos, Verträge) sind hier herausgerechnet, damit Budgets nur das zeigen, was du beeinflussen kannst.</p></div>`;
+  $('bu').querySelectorAll('[data-b]').forEach(i=>i.onchange=()=>{const v=num(i.value);if(v>0)S.budgets[i.dataset.b]=Math.round(v);else delete S.budgets[i.dataset.b];save();renderBu()});
+  $('bSug').onclick=()=>{const tot=outs.reduce((a,c)=>a+A.avgV[c.id],0);const f=tot>0?Math.min(1,Math.max(0,A.free*.95)/tot):1;S.budgets={};
+    outs.forEach(c=>{const v=A.avgV[c.id]*f;if(v>=10)S.budgets[c.id]=Math.max(10,Math.floor(v/10)*10)});save();renderBu();toast(f<1?`Budgets auf ${Math.round(f*100)} % deiner bisherigen Ausgaben gesetzt, damit sie in deinen Spielraum passen.`:'Budgets nach deinen bisherigen Ausgaben gesetzt.')};
+  $('bClr').onclick=()=>{S.budgets={};save();renderBu()};
+}
+
+/* ---------- Sparziel ---------- */
+function renderGoal(){
+  const g=S.goal||{name:'',target:'',saved:0,date:''};const rate=goalRate();const rest=Math.max(0,(g.target||0)-(g.saved||0));const pct=g.target?Math.min(100,(g.saved||0)/g.target*100):0;
+  const freeNo=A.income-A.fixed;const fits=A.free>=A.avgVar;
+  $('goal').innerHTML=`<div class="heroGrid"><div><h2>${esc(g.name)||'Dein Sparziel'}</h2>
+    ${g.target?`<h1>${f0(rate)}<span style="font-size:.35em;font-weight:600;letter-spacing:0"> pro Monat</span></h1><p class="lead">Noch ${f0(rest)} bis ${f0(g.target)}${g.date?` bis ${new Date(g.date).toLocaleDateString('de-DE',{month:'long',year:'numeric'})}`:''}.</p>
+    <div class="goalbar"><div style="width:${pct}%"></div></div><p class="small mut" style="margin:0">${f0(g.saved||0)} gespart · ${Math.round(pct)} %</p>`:'<p class="lead">Setz dir ein konkretes Ziel mit Betrag und Datum. Kontoklar rechnet aus, wie viel du dafür jeden Monat zurücklegen musst, und zieht das von deinem Spielraum ab.</p>'}</div>
+    <div class="panel"><form id="gForm" class="form">
+      <div><label for="gN">Wofür?</label><input id="gN" value="${esc(g.name)}" placeholder="z. B. Notgroschen, Urlaub"></div>
+      <div><label for="gT">Zielbetrag €</label><input id="gT" inputmode="decimal" value="${g.target||''}" required></div>
+      <div><label for="gS">Schon gespart €</label><input id="gS" inputmode="decimal" value="${g.saved||''}"></div>
+      <div><label for="gD">Erreichen bis</label><input id="gD" type="date" value="${esc(g.date||'')}"></div>
+      <button>Ziel speichern</button></form>
+      ${g.target?`<form id="dForm" class="form" style="margin-top:16px;border-top:1px solid var(--line);padding-top:16px"><div><label for="dA">Einzahlung buchen €</label><input id="dA" inputmode="decimal" required></div><button class="ghost">Zum Ziel hinzufügen</button></form>`:''}</div></div>
+  ${g.target?`<div class="sec tips">
+    <div class="tipc ${A.free>=0&&fits?'g':'w'}"><h3>${A.free>=0&&fits?'Das Ziel ist machbar':'So passt es noch nicht'}</h3><p>Nach Fixkosten bleiben dir ${f0(freeNo)}. Mit Sparrate ${f0(rate)} hast du ${f0(A.free)} frei. Bisher gibst du im Schnitt ${f0(A.avgVar)} frei aus${fits?', das passt.':`, also ${f0(A.avgVar-A.free)} zu viel. Senke deine Budgets oder schiebe das Datum nach hinten.`}</p></div>
+    <div class="tipc"><h3>Automatisch sparen</h3><p>Dauerauftrag über ${f0(rate)} auf ein separates Tagesgeldkonto, ausgeführt am Tag nach dem Gehaltseingang. Buche jede Einzahlung oben, damit der Fortschritt stimmt.${A.sparAvg>5?` In deinen Umsätzen sehen wir schon Umbuchungen von Ø ${f0(A.sparAvg)} pro Monat.`:''}</p></div>
+    <div class="tipc"><h3>Erst der Notgroschen</h3><p>Faustregel: drei Monatsausgaben als Reserve, bei dir etwa ${f0((A.fixed+A.avgVar)*3)}. Dann reißt eine kaputte Waschmaschine kein Loch ins Konto.</p></div></div>`:''}`;
+  $('gForm').onsubmit=e=>{e.preventDefault();const t=num($('gT').value);if(!(t>0))return toast('Bitte einen Zielbetrag eingeben.');S.goal={name:$('gN').value.trim()||'Sparziel',target:t,saved:num($('gS').value)||0,date:$('gD').value};save();render();toast('Sparziel gespeichert. Dein Spielraum ist neu berechnet.')};
+  const d=$('dForm');if(d)d.onsubmit=e=>{e.preventDefault();const a=num($('dA').value);if(!a)return;S.goal.saved=Math.round(((S.goal.saved||0)+a)*100)/100;save();render();toast(`${f2(a)} gebucht.`)};
+}
+
+/* ---------- CSV-Import ---------- */
+function num(s){if(typeof s==='number')return s;s=String(s??'').replace(/[€\s]|EUR/gi,'').replace(/−/g,'-');if(!s)return NaN;
+  let neg=false;if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}if(/-$/.test(s)){neg=true;s=s.slice(0,-1)}if(/^\+/.test(s))s=s.slice(1);
+  const c=s.lastIndexOf(','),d=s.lastIndexOf('.');
+  if(c>-1&&d>-1)s=c>d?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');
+  else if(c>-1)s=s.replace(',','.');
+  else if(d>-1&&/^-?\d{1,3}(\.\d{3})+$/.test(s)&&s.split('.').length>2)s=s.replace(/\./g,'');
+  const v=parseFloat(s);return neg?-v:v}
+function pdate(s){s=String(s||'').trim();let m=s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+  if(m){let y=+m[3];if(y<100)y+=2000;return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return `${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;return null}
+function parseCSV(text,dl){const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;else if(ch===dl){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}
+  if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(c=>c.trim()))}
+const H={date:['buchungstag','buchungsdatum','buchung','datum','date','booking date','wertstellung','valutadatum','valuta'],
+  amount:['betrag','umsatz','amount'],soll:['soll','ausgang','belastung'],haben:['haben','eingang','gutschrift'],
+  payee:['beguenstigter/zahlungspflichtiger','begünstigter/zahlungspflichtiger','zahlungsempfänger','zahlungsempfaenger','auftraggeber/empfänger','auftraggeber / begünstigter','name zahlungsbeteiligter','empfänger','empfaenger','auftraggeber','zahlungspflichtige','payee','partner name','name'],
+  text:['verwendungszweck','payment reference','buchungstext','beschreibung','description','vorgang']};
+function guess(head){const h=head.map(x=>x.trim().toLowerCase());const find=(keys,bad)=>{for(const k of keys){const i=h.findIndex(x=>(x===k||x.startsWith(k))&&!(bad&&bad.test(x)));if(i>-1)return i}return -1};
+  return {date:find(H.date),amount:find(H.amount,/saldo|fremd|original|währung$|waehrung$/),soll:find(H.soll),haben:find(H.haben),payee:find(H.payee,/iban|konto|bic/),text:find(H.text)}}
+async function readFile(file){
+  const buf=await file.arrayBuffer();let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){text=new TextDecoder('windows-1252').decode(buf)}
+  text=text.replace(/^﻿/,'');const lines=text.split(/\r?\n/).slice(0,60);
+  const dl=[';',',','\t'].map(d=>[d,lines.reduce((a,l)=>a+(l.split(d).length-1),0)]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=parseCSV(text,dl);let hi=-1,best=0;
+  rows.slice(0,40).forEach((r,i)=>{const g=guess(r);const sc=(g.date>-1)+(g.amount>-1||g.soll>-1)+(g.payee>-1)+(g.text>-1);if(sc>best){best=sc;hi=i}});
+  let head,data;if(best>=2){head=rows[hi];data=rows.slice(hi+1)}else{head=rows[0].map((_,i)=>'Spalte '+(i+1));data=rows}
+  return {name:file.name,head,data,map:guess(head)};
+}
+function convert(p){const m=p.map;const out=[];
+  p.data.forEach(r=>{const d=pdate(r[m.date]);let a=m.amount>-1?num(r[m.amount]):NaN;
+    if(isNaN(a)&&(m.soll>-1||m.haben>-1)){const s=num(r[m.soll]),h=num(r[m.haben]);a=(isNaN(h)?0:Math.abs(h))-(isNaN(s)?0:Math.abs(s));if(!s&&!h)a=NaN}
+    if(!d||isNaN(a)||a===0)return;out.push({date:d,amount:Math.round(a*100)/100,payee:(r[m.payee]||'').trim().replace(/\s+/g,' '),text:(m.text>-1?r[m.text]||'':'').trim().replace(/\s+/g,' ')})});return out}
+function renderMapper(){
+  const el=$('mapper');const p=UI.pending[0];if(!p){el.innerHTML='';return}
+  const sel=(k,lab,opt)=>`<div><label for="mp-${k}">${lab}</label><select id="mp-${k}" data-m="${k}">${opt?'<option value="-1">– keine –</option>':''}${p.head.map((h,i)=>`<option value="${i}" ${p.map[k]===i?'selected':''}>${esc(h||'Spalte '+(i+1))}</option>`).join('')}</select></div>`;
+  const conv=convert(p);const ex=new Set(S.demo?[]:S.tx.map(t=>t.id));const fresh=conv.filter(t=>!ex.has(hash(t)));
+  el.innerHTML=`<div class="panel" style="margin-top:16px"><h3>${esc(p.name)}</h3><p class="small mut" style="margin:0 0 12px">Prüfe kurz, ob die Spalten stimmen. ${conv.length} Buchungen erkannt, davon ${fresh.length} neu.</p>
+    <div class="form">${sel('date','Datum')}${sel('amount','Betrag',1)}${sel('payee','Empfänger / Auftraggeber',1)}${sel('text','Verwendungszweck',1)}${p.map.amount<0?sel('soll','Soll (Ausgang)',1)+sel('haben','Haben (Eingang)',1):''}</div>
+    <div class="scroll" style="margin-top:14px"><table><thead><tr><th>Datum</th><th>Betrag</th><th>Empfänger</th><th>Kategorie</th></tr></thead><tbody>${conv.slice(0,6).map(t=>`<tr><td>${t.date}</td><td style="text-align:right">${f2(t.amount)}</td><td>${esc((t.payee||t.text).slice(0,34))}</td><td>${esc(CAT[autoCat(t)].n)}</td></tr>`).join('')}</tbody></table></div>
+    ${conv.length?'':'<p class="neg small">Keine Buchungen lesbar. Wähle oben die richtige Datums- und Betragsspalte.</p>'}
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button id="mpOk" ${fresh.length?'':'disabled'}>${fresh.length} Buchungen übernehmen</button><button class="ghost" id="mpNo">Überspringen</button></div></div>`;
+  el.querySelectorAll('[data-m]').forEach(s=>s.onchange=()=>{p.map[s.dataset.m]=+s.value;renderMapper()});
+  $('mpOk').onclick=()=>{if(S.demo){S.tx=[];S.rules={};S.budgets={};S.goal=null;S.demo=false;S.fixOn={};S.fixOff={};S.manualFix=[]}
+    const ex2=new Set(S.tx.map(t=>t.id));let n=0;fresh.forEach(t=>{t.id=hash(t);if(ex2.has(t.id))return;ex2.add(t.id);t.cat=autoCat(t);S.tx.push(t);n++});
+    S.tx.sort((a,b)=>b.date.localeCompare(a.date));save();UI.pending.shift();UI.month=null;render();renderMapper();
+    toast(`${n} Buchungen importiert.`+(UI.pending.length?' Nächste Datei unten.':' Schau dir jetzt den Überblick an.'));if(!UI.pending.length){UI.tab='ueberblick';render();scrollTo(0,0)}};
+  $('mpNo').onclick=()=>{UI.pending.shift();renderMapper()};
+}
+async function takeFiles(files){for(const f of files){try{const p=await readFile(f);if(p.head.length<2){toast(`„${f.name}“ sieht nicht wie eine CSV-Datei aus.`);continue}UI.pending.push(p)}catch(e){toast(`„${f.name}“ konnte nicht gelesen werden.`)}}renderMapper()}
+$('file').onchange=e=>{takeFiles([...e.target.files]);e.target.value=''};
+const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');takeFiles([...e.dataTransfer.files])};
+
+/* ---------- Sicherung ---------- */
+const backup=()=>JSON.stringify({app:'kontoklar',v:1,at:new Date().toISOString(),data:S});
+$('bExp').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backup()],{type:'application/json'}));a.download=`kontoklar-sicherung-${iso(today)}.json`;document.body.appendChild(a);a.click();a.remove();$('bMsg').textContent='Falls kein Download startet: „Als Text kopieren“ nutzen und in eine Notiz einfügen.'}catch(e){$('bMsg').textContent='Speichern nicht möglich. Nutze „Als Text kopieren“.'}};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(backup());$('bMsg').textContent='Kopiert. Füge den Text in eine private Notiz ein.'}catch(e){$('bMsg').textContent='Kopieren nicht möglich in dieser Ansicht.'}};
+$('bImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.app!=='kontoklar')throw 0;S=Object.assign(blank(),j.data);save();UI.month=null;render();$('bMsg').textContent=`Sicherung vom ${new Date(j.at).toLocaleDateString('de-DE')} wiederhergestellt.`}catch(err){$('bMsg').textContent='Das ist keine gültige Kontoklar-Sicherung.'}e.target.value=''};
+const askDel=()=>{$('delBox').innerHTML='<p class="small" style="margin:0 0 8px">Wirklich alles löschen? Das lässt sich nicht rückgängig machen.</p><button class="danger" id="bDel2">Ja, alles löschen</button> <button class="ghost" id="bDel3">Abbrechen</button>';
+  $('bDel2').onclick=()=>{S=blank();S.cleared=true;save();UI.month=null;resetDel();render();toast('Alle Daten gelöscht.')};$('bDel3').onclick=resetDel};
+const resetDel=()=>{$('delBox').innerHTML='<button class="ghost" id="bDel">Alle Daten löschen</button>';$('bDel').onclick=askDel};
+$('bDel').onclick=askDel;
+
+/* ---------- Navigation ---------- */
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-go]');if(!t)return;UI.tab=t.dataset.tab||t.dataset.go;try{localStorage.setItem(KEY+'.tab',UI.tab)}catch(err){}render();if(t.dataset.go)scrollTo(0,0)});
+$('month').onchange=e=>{UI.month=e.target.value;render()};
+const shift=d=>{const i=A.months.indexOf(UI.month)+d;if(i>=0&&i<A.months.length){UI.month=A.months[i];render()}};
+$('mPrev').onclick=()=>shift(-1);$('mNext').onclick=()=>shift(1);
+['q','fcat','fall'].forEach(id=>$(id).addEventListener('input',renderTx));
+render();
+if(!storeOK)toast('Speichern ist in dieser Ansicht nicht möglich. Mach vor dem Schließen eine Sicherung.');
+}
+</script>
+
+<script>
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
+</script>
+</body>
+</html>
