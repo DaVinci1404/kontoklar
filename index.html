@@ -49,7 +49,7 @@ label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
 nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
 nav .in{display:flex;gap:4px;overflow-x:auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));scrollbar-width:none}
-nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--mut);padding:12px 12px 9px;white-space:nowrap}
+nav button{flex:none;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--mut);padding:12px 12px 9px;white-space:nowrap}
 nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
 .monthsel{display:flex;align-items:center;gap:6px}
 .monthsel button{padding:0;width:44px}
@@ -130,6 +130,10 @@ svg text{font-size:13px;fill:var(--mut)}
 .brow input{width:100%;text-align:right}
 .drop{border:2px dashed var(--line);border-radius:14px;padding:28px 18px;text-align:center;background:var(--soft)}
 .drop.on{border-color:var(--acc)}
+.filebtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:600;font-size:16px;cursor:pointer;margin:0}
+.filebtn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.filebtn:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.filename{display:block;margin-top:10px;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;font-size:14px;width:100%}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
@@ -184,9 +188,9 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
       <h2>Kontoauszug hochladen</h2>
       <p class="lead">Exportiere deine Umsätze im Online-Banking als <b>CSV-Datei</b> und wähle sie hier aus. Die Datei wird nur in diesem Browser gelesen, nichts wird hochgeladen oder gesendet.</p>
       <div class="drop" id="drop" style="margin-top:16px">
-        <p style="margin:0 0 12px">CSV-Datei hierher ziehen oder</p>
-        <label for="file" style="display:inline-block;margin:0"><span class="sr"></span></label>
-        <input type="file" id="file" accept=".csv,.txt,text/csv" multiple style="max-width:100%">
+        <label class="filebtn" for="file">CSV-Datei auswählen</label>
+        <input type="file" id="file" accept=".csv,.txt,text/csv" multiple hidden>
+        <p class="hint" style="margin-top:12px">Am Computer kannst du die Datei auch hierher ziehen.</p>
         <p class="hint">Am besten die letzten 3 bis 6 Monate. Mehrere Dateien und Überschneidungen sind kein Problem: doppelte Buchungen werden erkannt.</p>
       </div>
       <div id="mapper"></div>
@@ -210,7 +214,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         <button id="bExp">Sicherung speichern</button>
         <button class="ghost" id="bCopy">Als Text kopieren</button>
-        <label class="ghost" style="margin:0"><input type="file" id="bImp" accept=".json,application/json" style="max-width:220px"></label>
+        <label class="filebtn ghost" for="bImp">Sicherung laden</label><input type="file" id="bImp" accept=".json,application/json" hidden>
       </div>
       <div id="bMsg" class="hint"></div>
     </div>
