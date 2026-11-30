@@ -122,6 +122,10 @@ svg text{font-size:13px;fill:var(--mut)}
 .tx .p{overflow:hidden}
 .tx .p b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx .p span{display:block;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .p{cursor:pointer}
+.tx .p.open span{white-space:normal;overflow-wrap:anywhere}
+.tx .p.open b{white-space:normal}
+.toast button{margin-top:10px;display:block;width:100%;background:var(--bg);color:var(--ink);border-color:var(--bg)}
 .tx .a{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;font-weight:600}
 .tx select{min-height:40px;padding:6px 8px;font-size:14px;width:100%;font-weight:600;background:var(--soft);border:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
 .cat-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -145,7 +149,7 @@ th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-
 .goalbar div{height:100%;background:var(--save)}
 .banner{background:var(--soft);border-bottom:1px solid var(--line)}
 .banner .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;max-width:min(92vw,520px);font-size:15px;z-index:9}
+.toast{z-index:40!important;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;max-width:min(92vw,520px);font-size:15px;z-index:9}
 .sec{margin-top:40px}
 details{border-top:1px solid var(--line);padding:10px 0}
 summary{cursor:pointer;font-weight:600;min-height:32px}
@@ -173,7 +177,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 
 <section id="v-umsaetze" class="band" hidden><div class="wrap">
   <h2>Umsätze</h2>
-  <p class="mut small" style="margin:0 0 14px">Ändere eine Kategorie, und Kontoklar merkt sich das für alle Umsätze desselben Empfängers. Bei Händlern wie Amazon oder PayPal, bei Supermärkten und Versicherungen gilt es nur für diese Buchung und gleiche Beträge, weil du dort Verschiedenes bezahlst.</p>
+  <p class="mut small" style="margin:0 0 14px">Ändere die Kategorie einer Buchung über das Feld darunter. Das gilt erst nur für diese Buchung; danach kannst du es für alle vom selben Empfänger übernehmen. Bei PayPal und Klarna zeigt Kontoklar den Händler aus dem Verwendungszweck. Tippe auf eine Buchung, um den ganzen Text zu sehen.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button id="bNewTx">Buchung anlegen</button><button class="ghost" id="bNewCat">Kategorie anlegen</button></div>
   <div id="ownBox"></div>
   <div class="txf">
@@ -305,9 +309,30 @@ refreshCats();
 let UI={tab:'ueberblick',month:null,pending:[]};
 try{const t=localStorage.getItem(KEY+'.tab');if(t)UI.tab=t}catch(e){}
 
-function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3800)}
+function toast(msg,act){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.h);
+  if(act){const b=document.createElement('button');b.textContent=act.label;b.onclick=()=>{t.hidden=true;act.run()};t.append(b)}
+  toast.h=setTimeout(()=>t.hidden=true,act?9000:3800)}
 
-function pkey(t){const s=((t.payee||'').trim()||t.text||'').toLowerCase().replace(/[^a-zäöüß&+]+/g,' ').split(' ').filter(w=>w.length>1&&!STOP.has(w)).slice(0,2).join(' ');return s||'unbekannt'}
+// PayPal, Klarna & Co.: der eigentliche Händler steht im Verwendungszweck
+const VIA=/paypal|klarna|sofort ?gmbh|stripe|adyen|mollie|unzer|ratepay|computop|payone|amazon payments|google payment|curve/;
+const BANKISH=/volksbank|sparkasse|raiffeisen|commerzbank|deutsche bank|postbank|\bing\b|ing-diba|dkb|comdirect|n26|hypovereinsbank|targobank|santander|sparda|psd bank|geldautomat|\bgaa\b|bargeld/;
+function viaMerchant(t){
+  if(t._via!==undefined)return t._via;
+  let name=null;const p=(t.payee||'').toLowerCase();
+  if(VIA.test(p)){
+    const x=String(t.text||'');
+    const m=x.match(/(?:ihr einkauf bei|einkauf bei|ihre bestellung bei|bestellung bei|kauf bei|zahlung an|payment to|purchase at)\s+(.+?)(?=\s*(?:[,;\/]|\s\d|$))/i);
+    if(m)name=m[1];
+    else{const segs=x.split(/\s\.\s|,|;|\s{2,}/).map(v=>v.trim()).filter(v=>v&&/[a-zäöü]{3}/i.test(v)&&!/^(pp\.|end-?to|abwa|eref|mref|cred|svwz|kref|iban|bic|ref|mandat)/i.test(v)&&!/\d{5,}/.test(v));name=segs[0]||null}
+    if(name)name=name.replace(/\s+/g,' ').replace(/^[.\s-]+|[.\s-]+$/g,'').slice(0,40)||null;
+  }
+  Object.defineProperty(t,'_via',{value:name,enumerable:false,writable:true});return name;
+}
+const viaName=t=>{const p=(t.payee||'');return /paypal/i.test(p)?'PayPal':/klarna/i.test(p)?'Klarna':p.split(/\s+/)[0]};
+// Anzeigename: bei Zahlungsdiensten der Händler
+function dname(t){const v=viaMerchant(t);return v?`${v} (über ${viaName(t)})`:(t.payee||t.text||'–')}
+function pkey(t){const v=viaMerchant(t);if(v)return 'via '+v.toLowerCase().replace(/[^a-zäöüß&+]+/g,' ').trim().split(' ').slice(0,2).join(' ');
+  const s=((t.payee||'').trim()||t.text||'').toLowerCase().replace(/[^a-zäöüß&+]+/g,' ').split(' ').filter(w=>w.length>1&&!STOP.has(w)).slice(0,2).join(' ');return s||'unbekannt'}
 function autoCat(t){
   const k=pkey(t);const ak=amtKey(k,t.amount);if(S.rules[ak]&&CAT[S.rules[ak]])return S.rules[ak];if(S.rules[k]&&CAT[S.rules[k]])return S.rules[k];
   const s=((t.payee||'')+' '+(t.text||'')).toLowerCase();
@@ -315,7 +340,7 @@ function autoCat(t){
   return t.amount>0?'einnahmen':'sonst';
 }
 
-if((S.rv||0)<4&&S.tx.length){S.tx.forEach(t=>{if(!t.manual)t.cat=autoCat(t)});S.rv=4;save()}
+if((S.rv||0)<5&&S.tx.length){for(const k in S.rules)if(VIA.test(k)||BANKISH.test(k)||k.includes('|'))delete S.rules[k];S.tx.forEach(t=>{if(!t.manual)t.cat=autoCat(t)});S.rv=5;save()}
 // Eigene wiederkehrende Buchungen bis heute anlegen (jeden Monat am gewählten Tag)
 function genOwn(){
   let added=0;const now=iso(today);
@@ -398,7 +423,7 @@ function analyze(){
     const kk=k;const k2=clusters.length>1?k+'#'+Math.round(median(items.map(t=>Math.abs(t.amount)))):k;
     items.forEach(t=>t._rk=k2);
     {const k=k2;
-    const names={};items.forEach(t=>{const n=(t.payee||t.text||'').trim();names[n]=(names[n]||0)+1});
+    const names={};items.forEach(t=>{const n=dname(t).trim();names[n]=(names[n]||0)+1});
     const name=Object.entries(names).sort((x,y)=>y[1]-x[1])[0][0]||k;
     const amts=items.map(t=>Math.abs(t.amount));const medA=median(amts);const devA=medA?median(amts.map(x=>Math.abs(x-medA)))/medA:1;
     const last=items.at(-1).date;const forced=S.fixOn[k]?.every;
@@ -578,34 +603,47 @@ function renderTx(){
   const list=S.tx.filter(t=>(all||t.date.startsWith(UI.month))&&(!fc||t.cat===fc)&&(!q||((t.payee||'')+' '+(t.text||'')).toLowerCase().includes(q)));
   const inc=list.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0),out=list.filter(t=>t.amount<0).reduce((a,t)=>a-t.amount,0);
   $('txsum').innerHTML=`${list.length} Umsätze · <span class="pos">+${f0(inc)}</span> · <span class="neg">−${f0(out)}</span>`;
-  $('txlist').innerHTML=list.slice(0,400).map(t=>`<div class="tx"><span class="d">${t.date.slice(8)}.${t.date.slice(5,7)}.${t.date.slice(2,4)}</span><div class="p"><b>${esc(t.payee||t.text||'–')}</b><span>${t.own?`<span class="tag" style="font-size:12px;padding:1px 6px;border:1px solid var(--line);border-radius:6px">${t.cash?'bar · ':''}selbst eingetragen</span> `:''}${esc(t.payee&&!t.own?t.text:'')}</span></div><span class="a ${t.amount>0?'pos':''}">${t.amount>0?'+':''}${f2(t.amount)}${t.own?` <button class="ghost" data-deltx="${esc(t.id)}" aria-label="Löschen" style="min-height:30px;padding:0 8px;font-size:13px">×</button>`:''}</span><select data-id="${esc(t.id)}" aria-label="Kategorie">${catOptions(t.cat)}</select></div>`).join('')+(list.length>400?'<p class="mut small">Nur die ersten 400 werden angezeigt. Nutze die Suche.</p>':'')+(list.length?'':'<p class="mut">Keine Umsätze gefunden.</p>');
-  $('txlist').querySelectorAll('select').forEach(s=>s.onchange=()=>{const t=S.tx.find(x=>x.id===s.dataset.id);const msg=setCat(t,s.value);renderTx();toast(msg)});
+  $('txlist').innerHTML=list.slice(0,400).map(t=>`<div class="tx"><span class="d">${t.date.slice(8)}.${t.date.slice(5,7)}.${t.date.slice(2,4)}</span><div class="p" title="Antippen für den ganzen Text"><b>${esc(dname(t))}</b><span>${t.own?`<span class="tag" style="font-size:12px;padding:1px 6px;border:1px solid var(--line);border-radius:6px">${t.cash?'bar · ':''}selbst eingetragen</span> `:''}${esc(t.payee&&!t.own?t.text:'')}${viaMerchant(t)?` · ${esc(t.payee)}`:''}</span></div><span class="a ${t.amount>0?'pos':''}">${t.amount>0?'+':''}${f2(t.amount)}${t.own?` <button class="ghost" data-deltx="${esc(t.id)}" aria-label="Löschen" style="min-height:30px;padding:0 8px;font-size:13px">×</button>`:''}</span><select data-id="${esc(t.id)}" aria-label="Kategorie">${catOptions(t.cat)}</select></div>`).join('')+(list.length>400?'<p class="mut small">Nur die ersten 400 werden angezeigt. Nutze die Suche.</p>':'')+(list.length?'':'<p class="mut">Keine Umsätze gefunden.</p>');
+  $('txlist').querySelectorAll('select').forEach(s=>s.onchange=()=>{const t=S.tx.find(x=>x.id===s.dataset.id);catAndOffer(t,s.value,renderTx)});
+  $('txlist').querySelectorAll('.tx .p').forEach(p=>p.onclick=()=>p.classList.toggle('open'));
   $('txlist').querySelectorAll('[data-deltx]').forEach(b=>b.onclick=()=>{const t=S.tx.find(x=>x.id===b.dataset.deltx);if(!t)return;
     if(t.rec&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Wirklich?';return toast('Löscht nur diesen Monat. Die Wiederholung beendest du oben unter „Eigene monatliche Buchungen“.')}
     S.tx=S.tx.filter(x=>x!==t);if(t.rec){S.skip=S.skip||{};S.skip[t.id]=1}save();A=analyze();renderTx()});
   renderOwn();
 }
 
-// Ordnet eine Buchung einer Kategorie zu und merkt es sich für passende andere Buchungen
+// Kategorie nur für diese eine Buchung setzen
 function setCat(t,cat){
-  const k=pkey(t);let n=0;
-  if(t.own){t.cat=cat;(S.ownRec||[]).filter(r=>r.id===t.rec).forEach(r=>r.cat=cat);save();A=analyze();return 'Gespeichert.'}
-  const mixed=MIXED.test(((t.payee||'')+' '+(t.text||'')).toLowerCase());
-  if(mixed){const ak=amtKey(k,t.amount);S.rules[ak]=cat;S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k&&amtKey(k,x.amount)===ak)){x.cat=cat;n++}})}
-  else{S.rules[k]=cat;S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k)){x.cat=cat;n++}})}
-  t.manual=1;save();A=analyze();
-  return mixed?(n>1?`Gemerkt für ${n} Buchungen von „${t.payee||k}“ über ${f2(Math.abs(t.amount))}. Andere Beträge bleiben, wie sie sind.`:`Nur diese Buchung geändert. Bei „${t.payee||k}“ bezahlst du Verschiedenes.`):n>1?`Gemerkt: ${n} Umsätze von „${t.payee||k}“ sind jetzt ${CAT[cat].n}.`:`Gemerkt: „${t.payee||k}“ ist jetzt ${CAT[cat].n}.`;
+  t.cat=cat;t.manual=1;
+  if(t.own)(S.ownRec||[]).filter(r=>r.id===t.rec).forEach(r=>r.cat=cat);
+  save();A=analyze();
+}
+// Kategorie für alle Buchungen desselben Empfängers bzw. Händlers setzen und für künftige Importe merken
+function setCatAll(t,cat){
+  const k=pkey(t);let n=0;S.rules[k]=cat;
+  S.tx.forEach(x=>{if(!x.own&&pkey(x)===k&&x.cat!==cat){x.cat=cat;x.manual=1;n++}});
+  save();A=analyze();return n;
+}
+// Setzt die Kategorie für diese Buchung und bietet an, sie für alle gleichen Empfänger zu übernehmen
+function catAndOffer(t,cat,after){
+  setCat(t,cat);after&&after();
+  if(t.own)return toast('Gespeichert.');
+  const k=pkey(t);const others=S.tx.filter(x=>x!==t&&!x.own&&pkey(x)===k&&x.cat!==cat).length;
+  const who=dname(t);
+  if(!others)return toast(`„${who}“ ist jetzt ${CAT[cat].n}.`);
+  const bankish=BANKISH.test(((t.payee||'')+' '+(t.text||'')).toLowerCase());
+  toast(`Nur diese Buchung ist jetzt ${CAT[cat].n}.${bankish?' Bei Bank-Buchungen wie Abhebungen meist richtig so.':''}`,{label:`Auch die ${others} anderen von „${who.slice(0,30)}“ übernehmen`,run:()=>{const n=setCatAll(t,cat);after&&after();toast(`${n} weitere Buchungen sind jetzt ${CAT[cat].n}. Künftige Importe werden auch so einsortiert.`)}});
 }
 // Fenster: Umsätze auswählen und einer Kategorie zuordnen
 function assignForm(cat){
-  modal(`Zu „${CAT[cat].n}“ zuordnen`,`<p class="small mut" style="margin:0 0 10px">Tippe auf einen Umsatz, um ihn zu „${esc(CAT[cat].n)}“ zu verschieben. Kontoklar merkt sich das für den Empfänger.</p>
+  modal(`Zu „${CAT[cat].n}“ zuordnen`,`<p class="small mut" style="margin:0 0 10px">Tippe auf einen Umsatz, um ihn zu „${esc(CAT[cat].n)}“ zu verschieben. Gibt es mehr vom selben Empfänger, kannst du danach alle übernehmen.</p>
     <input id="aq" type="search" placeholder="Suchen, z. B. Raphael oder Energie" aria-label="Suchen">
     <label class="chk" style="margin:8px 0"><input type="checkbox" id="aall"> Alle Monate</label><div id="alist"></div><button class="ghost" id="aclose" style="margin-top:12px">Fertig</button>`,(r,close)=>{
     const q=s=>r.querySelector(s);
     const draw=()=>{const term=q('#aq').value.trim().toLowerCase(),all=q('#aall').checked;
       const list=S.tx.filter(t=>t.amount<0&&t.cat!==cat&&CAT[t.cat]?.t!=='x'&&(all||t.date.startsWith(UI.month))&&(!term||((t.payee||'')+' '+(t.text||'')).toLowerCase().includes(term))).slice(0,150);
-      q('#alist').innerHTML=list.map(t=>`<button class="pick" data-pick="${esc(t.id)}"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.payee||t.text||'–')}</b><span style="white-space:nowrap;font-variant-numeric:tabular-nums">${f2(t.amount)}</span><span class="small mut">${fmtD(t.date)} · jetzt: ${esc(CAT[t.cat]?.n||'')}</span></button>`).join('')||'<p class="small mut">Keine passenden Umsätze. Hake „Alle Monate“ an oder ändere die Suche.</p>';
-      q('#alist').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const t=S.tx.find(x=>x.id===b.dataset.pick);toast(setCat(t,cat));draw()});
+      q('#alist').innerHTML=list.map(t=>`<button class="pick" data-pick="${esc(t.id)}"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(dname(t))}</b><span style="white-space:nowrap;font-variant-numeric:tabular-nums">${f2(t.amount)}</span><span class="small mut">${fmtD(t.date)} · jetzt: ${esc(CAT[t.cat]?.n||'')}</span></button>`).join('')||'<p class="small mut">Keine passenden Umsätze. Hake „Alle Monate“ an oder ändere die Suche.</p>';
+      q('#alist').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const t=S.tx.find(x=>x.id===b.dataset.pick);catAndOffer(t,cat,draw)});
     };
     q('#aq').oninput=draw;q('#aall').onchange=draw;q('#aclose').onclick=()=>{close();render()};draw();
   });
@@ -783,7 +821,7 @@ if(!storeOK)toast('Speichern ist in dieser Ansicht nicht möglich. Mach vor dem 
 </script>
 
 <script>
-const APP_VERSION='30.11.2026 · 7';
+const APP_VERSION='30.11.2026 · 8';
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 {const v=document.getElementById('appVer');if(v)v.textContent='Version '+APP_VERSION;
  const u=document.getElementById('bUpd');if(u)u.onclick=async()=>{
