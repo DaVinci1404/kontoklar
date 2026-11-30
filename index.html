@@ -222,6 +222,9 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
       <h2>Alles löschen</h2>
       <p class="small mut">Entfernt alle Umsätze, Budgets, Regeln und dein Sparziel von diesem Gerät.</p>
       <div id="delBox" style="margin-top:10px"><button class="ghost" id="bDel">Alle Daten löschen</button></div>
+      <h3 style="margin-top:24px">App aktualisieren</h3>
+      <p class="small mut" style="margin:0 0 10px">Lädt die neueste Version von Kontoklar. Deine Umsätze, Budgets und dein Sparziel bleiben erhalten.</p>
+      <button class="ghost" id="bUpd">App aktualisieren</button> <span class="small mut" id="appVer"></span>
       <h3 style="margin-top:24px">Datenschutz</h3>
       <p class="small mut" style="margin:0">Kontoklar enthält keinen Code, der Daten verschickt: keine Server, kein Tracking, keine Schriften oder Bilder aus dem Netz. Alles wird hier auf dem Gerät berechnet und im Browser-Speicher abgelegt.</p>
     </div>
@@ -647,7 +650,15 @@ if(!storeOK)toast('Speichern ist in dieser Ansicht nicht möglich. Mach vor dem 
 </script>
 
 <script>
+const APP_VERSION='30.11.2026 · 5';
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+{const v=document.getElementById('appVer');if(v)v.textContent='Version '+APP_VERSION;
+ const u=document.getElementById('bUpd');if(u)u.onclick=async()=>{
+  u.disabled=true;u.textContent='Wird aktualisiert …';
+  try{if('serviceWorker' in navigator){for(const r of await navigator.serviceWorker.getRegistrations())await r.update().catch(()=>{})}
+      if(window.caches){for(const k of await caches.keys())await caches.delete(k)}}catch(e){}
+  location.reload();
+ };}
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
 </script>
 </body>
