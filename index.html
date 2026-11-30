@@ -189,7 +189,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
       <p class="lead">Exportiere deine Umsätze im Online-Banking als <b>CSV-Datei</b> und wähle sie hier aus. Die Datei wird nur in diesem Browser gelesen, nichts wird hochgeladen oder gesendet.</p>
       <div class="drop" id="drop" style="margin-top:16px">
         <label class="filebtn" for="file">CSV-Datei auswählen</label>
-        <input type="file" id="file" accept=".csv,.txt,text/csv" multiple hidden>
+        <input type="file" id="file" multiple hidden>
         <p class="hint" style="margin-top:12px">Am Computer kannst du die Datei auch hierher ziehen.</p>
         <p class="hint">Am besten die letzten 3 bis 6 Monate. Mehrere Dateien und Überschneidungen sind kein Problem: doppelte Buchungen werden erkannt.</p>
       </div>
@@ -214,7 +214,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         <button id="bExp">Sicherung speichern</button>
         <button class="ghost" id="bCopy">Als Text kopieren</button>
-        <label class="filebtn ghost" for="bImp">Sicherung laden</label><input type="file" id="bImp" accept=".json,application/json" hidden>
+        <label class="filebtn ghost" for="bImp">Sicherung laden</label><input type="file" id="bImp" hidden>
       </div>
       <div id="bMsg" class="hint"></div>
     </div>
@@ -590,7 +590,7 @@ function renderMapper(){
     toast(`${n} Buchungen importiert.`+(UI.pending.length?' Nächste Datei unten.':' Schau dir jetzt den Überblick an.'));if(!UI.pending.length){UI.tab='ueberblick';render();scrollTo(0,0)}};
   $('mpNo').onclick=()=>{UI.pending.shift();renderMapper()};
 }
-async function takeFiles(files){for(const f of files){try{const p=await readFile(f);if(p.head.length<2){toast(`„${f.name}“ sieht nicht wie eine CSV-Datei aus.`);continue}UI.pending.push(p)}catch(e){toast(`„${f.name}“ konnte nicht gelesen werden.`)}}renderMapper()}
+async function takeFiles(files){for(const f of files){if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){toast(`„${f.name}“ ist ein PDF. Bitte im Online-Banking die Umsätze als CSV exportieren.`);continue}if(/^(image|video|audio)\//.test(f.type)){toast(`„${f.name}“ ist keine CSV-Datei.`);continue}try{const p=await readFile(f);if(p.head.length<2){toast(`„${f.name}“ sieht nicht wie eine CSV-Datei aus.`);continue}UI.pending.push(p)}catch(e){toast(`„${f.name}“ konnte nicht gelesen werden.`)}}renderMapper()}
 $('file').onchange=e=>{takeFiles([...e.target.files]);e.target.value=''};
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');takeFiles([...e.dataTransfer.files])};
 
