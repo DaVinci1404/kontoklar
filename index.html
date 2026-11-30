@@ -261,7 +261,11 @@ function refreshCats(){const cust=(S.customCats||[]).map(c=>({id:c.id,n:c.n,t:'o
 // Bei diesen Empfängern bezahlt man Verschiedenes: Kategorie gilt nur für diese Buchung und gleiche Beträge
 const MIXED=/amazon|paypal|ebay|\botto\b|kaufland|rewe|edeka|lidl|aldi|netto|penny|globus|dm-drogerie|rossmann|zalando|temu|shein|kleinanzeigen|apple\.com|google|klarna|allianz|huk|axa|ergo|devk|generali|signal iduna|debeka|r\+v|lvm|cosmos|barmenia|gothaer|uelzener|versicherung/;
 const amtKey=(k,a)=>k+'|'+Math.round(Math.abs(a));
+// Suchtext ohne Akzente (Telefónica = Telefonica), inklusive Betrag
+const fold=v=>String(v||'').toLowerCase().replace(/[áàâã]/g,'a').replace(/[éèê]/g,'e').replace(/[íìî]/g,'i').replace(/[óòôõ]/g,'o').replace(/[úùû]/g,'u').replace(/ç/g,'c').replace(/ñ/g,'n');
+const hay=t=>fold([t.payee,t.text,dname(t),CAT[t.cat]?.n,EUR.format(Math.abs(t.amount)),String(Math.abs(t.amount)).replace('.',',')].join(' '));
 const RULES=[
+ ['telefon',/telekom|vodafone|\bo2\b|telefonica|telef[oó]nica|o2 germany|1&1|congstar|freenet|pyur|netcologne|ay yildiz|aldi talk|lidl connect|\bblau\b|blau\.de|simyo|fonic|ortel|otelo|winsim|drillisch|klarmobil|mobilcom|debitel|edeka smart|penny mobil|netzclub|ja!? ?mobil|smartmobil|sim\.de|high ?mobile|unitymedia|kabel deutschland|mobilfunk/],
  ['spar',/sparplan|tagesgeld|trade republic|scalable|umbuchung|übertrag|uebertrag|eigenes konto|sparen|depot/],
  ['gehalt',/gehalt|lohn|bezüge|bezuege|entgelt|besoldung/,1],
  ['einnahmen',/kindergeld|familienkasse|elterngeld|erstattung finanzamt|steuererstattung/,1],
@@ -270,9 +274,8 @@ const RULES=[
  ['abos',/netflix|spotify|disney|prime video|amazon prime|dazn|sky deutschland|apple\.com|itunes|google play|youtube|audible|playstation|xbox|patreon|openai|chatgpt|rtl\+|joyn/],
  ['abgaben',/stadtkasse|\bstadt\s|gemeinde\s?kasse|\bgemeinde\s|kreiskasse|amtskasse|landeshauptstadt|steueramt|finanzamt|grundsteuer|grundbesitzabgaben|abfallgeb|müllgeb|muellgeb|abwasser|kfz-steuer|kraftfahrzeugsteuer|hauptzollamt|bundeskasse|rundfunk|ard zdf|beitragsservice/],
  ['wohnen',/miete|hausverwaltung|wohnungs|nebenkosten|stadtwerke|vattenfall|e\.on|eon energie|strom|gasag|enbw|tibber|octopus|energie- ?und wasser|energieversorg|wasserversorg|gasversorg|stromversorg|wasserwerk|dew21|\bdew\b|rheinenergie|mainova|n-ergie|swm|entega|eprimo|yello|lichtblick|naturstrom|enercity|badenova/],
- ['lebensmittel',/rewe|edeka|lidl|aldi|netto|penny|kaufland|globus|tegut|norma|bio company|denns|alnatura|marktkauf|hit markt|metzgerei|wasgau|famila/],
- ['mobil',/tankstelle|aral|shell|esso|jet tank|totalenergies|bvg|mvg|hvv|rmv|vbb|db vertrieb|deutsche bahn|db fernverkehr|flixbus|free now|uber|tier|lime|bolt|parkhaus|parken|deutschlandticket|adac|sixt|share now/],
- ['telefon',/telekom|vodafone|\bo2\b|telefonica|telefónica|1&1|congstar|freenet|pyur|netcologne|ay yildiz|aldi talk|lidl connect|\bblau\b|blau\.de|simyo|fonic|ortel|otelo|winsim|drillisch|klarmobil|mobilcom|debitel|edeka smart|penny mobil|netzclub|ja!? ?mobil|smartmobil|sim\.de|high ?mobile|unitymedia|kabel deutschland|mobilfunk/],
+ ['lebensmittel',/rewe|edeka|\blidl\b(?! connect)|\baldi\b(?! talk)|^netto|netto marken|netto filiale|netto sagt|netto city|netto supermarkt|\bpenny\b(?! mobil)|kaufland|globus|tegut|norma|bio company|denns|alnatura|marktkauf|hit markt|metzgerei|wasgau|famila/],
+ ['mobil',/tankstelle|aral|shell|esso|jet tank|totalenergies|bvg|mvg|hvv|rmv|vbb|db vertrieb|deutsche bahn|db fernverkehr|flixbus|free now|\buber\b|\btier\b|\blime\b|\bbolt\b|parkhaus|parken|deutschlandticket|adac|sixt|share now/],
  ['versich',/versicherung|allianz|huk|axa|ergo|devk|generali|signal iduna|haftpflicht|debeka|r\+v|lvm|cosmos/],
  ['gesund',/dm-drogerie|dm drogerie|dm fil|rossmann|müller drog|apotheke|arzt|zahnarzt|fielmann|optik|physio/],
  ['kredit',/kredit|darlehen|klarna|ratenkauf|ratenzahlung|finanzierung|santander|targobank|easycredit|paypal später/],
@@ -340,7 +343,7 @@ function autoCat(t){
   return t.amount>0?'einnahmen':'sonst';
 }
 
-if((S.rv||0)<5&&S.tx.length){for(const k in S.rules)if(VIA.test(k)||BANKISH.test(k)||k.includes('|'))delete S.rules[k];S.tx.forEach(t=>{if(!t.manual)t.cat=autoCat(t)});S.rv=5;save()}
+if((S.rv||0)<6&&S.tx.length){for(const k in S.rules)if(VIA.test(k)||BANKISH.test(k)||k.includes('|'))delete S.rules[k];S.tx.forEach(t=>{if(!t.manual)t.cat=autoCat(t)});S.rv=6;save()}
 // Eigene wiederkehrende Buchungen bis heute anlegen (jeden Monat am gewählten Tag)
 function genOwn(){
   let added=0;const now=iso(today);
@@ -599,8 +602,8 @@ function insights(){
 function catOptions(sel,withAll){return (withAll?'<option value="">Alle Kategorien</option>':'')+CATS.map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.n)}</option>`).join('')}
 function renderTx(){
   if(!$('fcat').options.length)$('fcat').innerHTML=catOptions('',1);
-  const q=$('q').value.trim().toLowerCase(),fc=$('fcat').value,all=$('fall').checked;
-  const list=S.tx.filter(t=>(all||t.date.startsWith(UI.month))&&(!fc||t.cat===fc)&&(!q||((t.payee||'')+' '+(t.text||'')).toLowerCase().includes(q)));
+  const q=fold($('q').value.trim()),fc=$('fcat').value,all=$('fall').checked;
+  const list=S.tx.filter(t=>(all||t.date.startsWith(UI.month))&&(!fc||t.cat===fc)&&(!q||hay(t).includes(q)));
   const inc=list.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0),out=list.filter(t=>t.amount<0).reduce((a,t)=>a-t.amount,0);
   $('txsum').innerHTML=`${list.length} Umsätze · <span class="pos">+${f0(inc)}</span> · <span class="neg">−${f0(out)}</span>`;
   $('txlist').innerHTML=list.slice(0,400).map(t=>`<div class="tx"><span class="d">${t.date.slice(8)}.${t.date.slice(5,7)}.${t.date.slice(2,4)}</span><div class="p" title="Antippen für den ganzen Text"><b>${esc(dname(t))}</b><span>${t.own?`<span class="tag" style="font-size:12px;padding:1px 6px;border:1px solid var(--line);border-radius:6px">${t.cash?'bar · ':''}selbst eingetragen</span> `:''}${esc(t.payee&&!t.own?t.text:'')}${viaMerchant(t)?` · ${esc(t.payee)}`:''}</span></div><span class="a ${t.amount>0?'pos':''}">${t.amount>0?'+':''}${f2(t.amount)}${t.own?` <button class="ghost" data-deltx="${esc(t.id)}" aria-label="Löschen" style="min-height:30px;padding:0 8px;font-size:13px">×</button>`:''}</span><select data-id="${esc(t.id)}" aria-label="Kategorie">${catOptions(t.cat)}</select></div>`).join('')+(list.length>400?'<p class="mut small">Nur die ersten 400 werden angezeigt. Nutze die Suche.</p>':'')+(list.length?'':'<p class="mut">Keine Umsätze gefunden.</p>');
@@ -637,12 +640,15 @@ function catAndOffer(t,cat,after){
 // Fenster: Umsätze auswählen und einer Kategorie zuordnen
 function assignForm(cat){
   modal(`Zu „${CAT[cat].n}“ zuordnen`,`<p class="small mut" style="margin:0 0 10px">Tippe auf einen Umsatz, um ihn zu „${esc(CAT[cat].n)}“ zu verschieben. Gibt es mehr vom selben Empfänger, kannst du danach alle übernehmen.</p>
-    <input id="aq" type="search" placeholder="Suchen, z. B. Raphael oder Energie" aria-label="Suchen">
-    <label class="chk" style="margin:8px 0"><input type="checkbox" id="aall"> Alle Monate</label><div id="alist"></div><button class="ghost" id="aclose" style="margin-top:12px">Fertig</button>`,(r,close)=>{
+    <input id="aq" type="search" placeholder="Suchen, z. B. Blau, Telefonica oder 9,99" aria-label="Suchen">
+    <label class="chk" style="margin:8px 0"><input type="checkbox" id="aall" checked> Alle Monate</label><div id="alist"></div><button class="ghost" id="aclose" style="margin-top:12px">Fertig</button>`,(r,close)=>{
     const q=s=>r.querySelector(s);
-    const draw=()=>{const term=q('#aq').value.trim().toLowerCase(),all=q('#aall').checked;
-      const list=S.tx.filter(t=>t.amount<0&&t.cat!==cat&&CAT[t.cat]?.t!=='x'&&(all||t.date.startsWith(UI.month))&&(!term||((t.payee||'')+' '+(t.text||'')).toLowerCase().includes(term))).slice(0,150);
-      q('#alist').innerHTML=list.map(t=>`<button class="pick" data-pick="${esc(t.id)}"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(dname(t))}</b><span style="white-space:nowrap;font-variant-numeric:tabular-nums">${f2(t.amount)}</span><span class="small mut">${fmtD(t.date)} · jetzt: ${esc(CAT[t.cat]?.n||'')}</span></button>`).join('')||'<p class="small mut">Keine passenden Umsätze. Hake „Alle Monate“ an oder ändere die Suche.</p>';
+    const draw=()=>{const term=fold(q('#aq').value.trim()),all=q('#aall').checked;
+      const match=t=>t.amount<0&&(all||t.date.startsWith(UI.month))&&(!term||hay(t).includes(term));
+      const here=S.tx.filter(t=>t.cat===cat&&match(t)).slice(0,term?50:5),list=S.tx.filter(t=>t.cat!==cat&&match(t)).slice(0,150);
+      const row=(t,done)=>`<button class="pick" ${done?'disabled style="opacity:.6"':`data-pick="${esc(t.id)}"`}><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(dname(t))}</b><span style="white-space:nowrap;font-variant-numeric:tabular-nums">${f2(t.amount)}</span><span class="small mut">${fmtD(t.date)} · ${done?'schon hier':'jetzt: '+esc(CAT[t.cat]?.n||'')}</span></button>`;
+      q('#alist').innerHTML=(here.length?`<p class="small" style="margin:6px 0 0"><b>Schon in „${esc(CAT[cat].n)}“</b>${term?'':' (die letzten 5)'}</p>${here.map(t=>row(t,1)).join('')}<p class="small" style="margin:12px 0 0"><b>Andere Umsätze</b></p>`:'')
+        +(list.map(t=>row(t)).join('')||'<p class="small mut">Keine weiteren passenden Umsätze. Ändere die Suche.</p>');
       q('#alist').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const t=S.tx.find(x=>x.id===b.dataset.pick);catAndOffer(t,cat,draw)});
     };
     q('#aq').oninput=draw;q('#aall').onchange=draw;q('#aclose').onclick=()=>{close();render()};draw();
@@ -821,7 +827,7 @@ if(!storeOK)toast('Speichern ist in dieser Ansicht nicht möglich. Mach vor dem 
 </script>
 
 <script>
-const APP_VERSION='30.11.2026 · 8';
+const APP_VERSION='30.11.2026 · 9';
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 {const v=document.getElementById('appVer');if(v)v.textContent='Version '+APP_VERSION;
  const u=document.getElementById('bUpd');if(u)u.onclick=async()=>{
