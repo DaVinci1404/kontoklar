@@ -123,7 +123,11 @@ svg text{font-size:13px;fill:var(--mut)}
 .tx .p b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx .p span{display:block;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx .a{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;font-weight:600}
-.tx select{min-height:38px;padding:6px 8px;font-size:14px;width:100%}
+.tx select{min-height:40px;padding:6px 8px;font-size:14px;width:100%;font-weight:600;background:var(--soft);border:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
+.cat-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.cat-acts button{min-height:32px;padding:2px 10px;font-size:13px}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;color:var(--ink);font-weight:400;min-height:0}
+.pick:hover{background:var(--soft)}
 @media(max-width:640px){.tx{grid-template-columns:minmax(0,1fr) auto}.tx .d{grid-column:1/-1;order:-1;margin-bottom:-4px}.tx select{grid-column:1/-1}.txf{grid-template-columns:minmax(0,1fr)}.crow{grid-template-columns:minmax(0,1fr) auto}.crow .track{grid-column:1/-1;order:3}}
 .brow{display:grid;grid-template-columns:minmax(0,1fr) 8em;gap:6px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .brow .track{grid-column:1/-1}
@@ -261,7 +265,7 @@ const RULES=[
  ['essen',/lieferando|wolt|uber ?eats|restaurant|pizza|burger|mcdonald|starbucks|café|cafe|imbiss|kebab|döner|doener|sushi|vapiano|subway|kfc|bäckerei|baeckerei|backwerk/],
  ['abos',/netflix|spotify|disney|prime video|amazon prime|dazn|sky deutschland|apple\.com|itunes|google play|youtube|audible|playstation|xbox|patreon|openai|chatgpt|rtl\+|joyn/],
  ['abgaben',/stadtkasse|\bstadt\s|gemeinde\s?kasse|\bgemeinde\s|kreiskasse|amtskasse|landeshauptstadt|steueramt|finanzamt|grundsteuer|grundbesitzabgaben|abfallgeb|müllgeb|muellgeb|abwasser|kfz-steuer|kraftfahrzeugsteuer|hauptzollamt|bundeskasse|rundfunk|ard zdf|beitragsservice/],
- ['wohnen',/miete|hausverwaltung|wohnungs|nebenkosten|stadtwerke|vattenfall|e\.on|eon energie|strom|gasag|enbw|tibber|octopus/],
+ ['wohnen',/miete|hausverwaltung|wohnungs|nebenkosten|stadtwerke|vattenfall|e\.on|eon energie|strom|gasag|enbw|tibber|octopus|energie- ?und wasser|energieversorg|wasserversorg|gasversorg|stromversorg|wasserwerk|dew21|\bdew\b|rheinenergie|mainova|n-ergie|swm|entega|eprimo|yello|lichtblick|naturstrom|enercity|badenova/],
  ['lebensmittel',/rewe|edeka|lidl|aldi|netto|penny|kaufland|globus|tegut|norma|bio company|denns|alnatura|marktkauf|hit markt|metzgerei|wasgau|famila/],
  ['mobil',/tankstelle|aral|shell|esso|jet tank|totalenergies|bvg|mvg|hvv|rmv|vbb|db vertrieb|deutsche bahn|db fernverkehr|flixbus|free now|uber|tier|lime|bolt|parkhaus|parken|deutschlandticket|adac|sixt|share now/],
  ['telefon',/telekom|vodafone|\bo2\b|telefonica|telefónica|1&1|congstar|freenet|pyur|netcologne|ay yildiz|aldi talk|lidl connect|\bblau\b|blau\.de|simyo|fonic|ortel|otelo|winsim|drillisch|klarmobil|mobilcom|debitel|edeka smart|penny mobil|netzclub|ja!? ?mobil|smartmobil|sim\.de|high ?mobile|unitymedia|kabel deutschland|mobilfunk/],
@@ -311,7 +315,7 @@ function autoCat(t){
   return t.amount>0?'einnahmen':'sonst';
 }
 
-if((S.rv||0)<3&&S.tx.length){S.tx.forEach(t=>{if(!t.manual)t.cat=autoCat(t)});S.rv=3;save()}
+if((S.rv||0)<4&&S.tx.length){S.tx.forEach(t=>{if(!t.manual)t.cat=autoCat(t)});S.rv=4;save()}
 // Eigene wiederkehrende Buchungen bis heute anlegen (jeden Monat am gewählten Tag)
 function genOwn(){
   let added=0;const now=iso(today);
@@ -386,7 +390,9 @@ function analyze(){
     if(!all.length)continue;
     // Unterschiedliche Beträge beim selben Empfänger getrennt betrachten (z. B. Allianz Hausrat und Tierversicherung)
     const sorted=[...all].sort((x,y)=>Math.abs(x.amount)-Math.abs(y.amount));const clusters=[];let cur=[];
-    for(const t of sorted){if(cur.length&&Math.abs(t.amount)>Math.abs(cur.at(-1).amount)*1.25+1){clusters.push(cur);cur=[]}cur.push(t)}clusters.push(cur);
+    // Nur bei seltenen Buchungen (z. B. Versicherungen) trennen, nicht bei häufigen Einkäufen
+    const perMonth=all.length/new Set(all.map(t=>t.date.slice(0,7))).size;
+    if(perMonth>2){clusters.push(sorted)}else{for(const t of sorted){if(cur.length&&Math.abs(t.amount)>Math.abs(cur.at(-1).amount)*1.25+1){clusters.push(cur);cur=[]}cur.push(t)}clusters.push(cur)}
     for(const cl of clusters){
     const items=cl.sort((x,y)=>x.date.localeCompare(y.date));
     const kk=k;const k2=clusters.length>1?k+'#'+Math.round(median(items.map(t=>Math.abs(t.amount)))):k;
@@ -573,19 +579,37 @@ function renderTx(){
   const inc=list.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0),out=list.filter(t=>t.amount<0).reduce((a,t)=>a-t.amount,0);
   $('txsum').innerHTML=`${list.length} Umsätze · <span class="pos">+${f0(inc)}</span> · <span class="neg">−${f0(out)}</span>`;
   $('txlist').innerHTML=list.slice(0,400).map(t=>`<div class="tx"><span class="d">${t.date.slice(8)}.${t.date.slice(5,7)}.${t.date.slice(2,4)}</span><div class="p"><b>${esc(t.payee||t.text||'–')}</b><span>${t.own?`<span class="tag" style="font-size:12px;padding:1px 6px;border:1px solid var(--line);border-radius:6px">${t.cash?'bar · ':''}selbst eingetragen</span> `:''}${esc(t.payee&&!t.own?t.text:'')}</span></div><span class="a ${t.amount>0?'pos':''}">${t.amount>0?'+':''}${f2(t.amount)}${t.own?` <button class="ghost" data-deltx="${esc(t.id)}" aria-label="Löschen" style="min-height:30px;padding:0 8px;font-size:13px">×</button>`:''}</span><select data-id="${esc(t.id)}" aria-label="Kategorie">${catOptions(t.cat)}</select></div>`).join('')+(list.length>400?'<p class="mut small">Nur die ersten 400 werden angezeigt. Nutze die Suche.</p>':'')+(list.length?'':'<p class="mut">Keine Umsätze gefunden.</p>');
-  $('txlist').querySelectorAll('select').forEach(s=>s.onchange=()=>{const t=S.tx.find(x=>x.id===s.dataset.id);const k=pkey(t);let n=0;
-    if(t.own){t.cat=s.value;(S.ownRec||[]).filter(r=>r.id===t.rec).forEach(r=>r.cat=s.value);save();A=analyze();renderTx();return toast('Gespeichert.')}
-    const mixed=MIXED.test(((t.payee||'')+' '+(t.text||'')).toLowerCase());
-    if(mixed){const ak=amtKey(k,t.amount);S.rules[ak]=s.value;S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k&&amtKey(k,x.amount)===ak)){x.cat=s.value;n++}})}
-    else{S.rules[k]=s.value;S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k)){x.cat=s.value;n++}})}
-    t.manual=1;save();A=analyze();renderTx();
-    toast(mixed?(n>1?`Gemerkt für ${n} Buchungen von „${t.payee||k}“ über ${f2(Math.abs(t.amount))}. Andere Beträge bleiben, wie sie sind.`:`Nur diese Buchung geändert. Bei „${t.payee||k}“ bezahlst du Verschiedenes.`):n>1?`Gemerkt: ${n} Umsätze von „${t.payee||k}“ sind jetzt ${CAT[s.value].n}.`:`Gemerkt für „${t.payee||k}“.`)});
+  $('txlist').querySelectorAll('select').forEach(s=>s.onchange=()=>{const t=S.tx.find(x=>x.id===s.dataset.id);const msg=setCat(t,s.value);renderTx();toast(msg)});
   $('txlist').querySelectorAll('[data-deltx]').forEach(b=>b.onclick=()=>{const t=S.tx.find(x=>x.id===b.dataset.deltx);if(!t)return;
     if(t.rec&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Wirklich?';return toast('Löscht nur diesen Monat. Die Wiederholung beendest du oben unter „Eigene monatliche Buchungen“.')}
     S.tx=S.tx.filter(x=>x!==t);if(t.rec){S.skip=S.skip||{};S.skip[t.id]=1}save();A=analyze();renderTx()});
   renderOwn();
 }
 
+// Ordnet eine Buchung einer Kategorie zu und merkt es sich für passende andere Buchungen
+function setCat(t,cat){
+  const k=pkey(t);let n=0;
+  if(t.own){t.cat=cat;(S.ownRec||[]).filter(r=>r.id===t.rec).forEach(r=>r.cat=cat);save();A=analyze();return 'Gespeichert.'}
+  const mixed=MIXED.test(((t.payee||'')+' '+(t.text||'')).toLowerCase());
+  if(mixed){const ak=amtKey(k,t.amount);S.rules[ak]=cat;S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k&&amtKey(k,x.amount)===ak)){x.cat=cat;n++}})}
+  else{S.rules[k]=cat;S.tx.forEach(x=>{if(x===t||(!x.manual&&pkey(x)===k)){x.cat=cat;n++}})}
+  t.manual=1;save();A=analyze();
+  return mixed?(n>1?`Gemerkt für ${n} Buchungen von „${t.payee||k}“ über ${f2(Math.abs(t.amount))}. Andere Beträge bleiben, wie sie sind.`:`Nur diese Buchung geändert. Bei „${t.payee||k}“ bezahlst du Verschiedenes.`):n>1?`Gemerkt: ${n} Umsätze von „${t.payee||k}“ sind jetzt ${CAT[cat].n}.`:`Gemerkt: „${t.payee||k}“ ist jetzt ${CAT[cat].n}.`;
+}
+// Fenster: Umsätze auswählen und einer Kategorie zuordnen
+function assignForm(cat){
+  modal(`Zu „${CAT[cat].n}“ zuordnen`,`<p class="small mut" style="margin:0 0 10px">Tippe auf einen Umsatz, um ihn zu „${esc(CAT[cat].n)}“ zu verschieben. Kontoklar merkt sich das für den Empfänger.</p>
+    <input id="aq" type="search" placeholder="Suchen, z. B. Raphael oder Energie" aria-label="Suchen">
+    <label class="chk" style="margin:8px 0"><input type="checkbox" id="aall"> Alle Monate</label><div id="alist"></div><button class="ghost" id="aclose" style="margin-top:12px">Fertig</button>`,(r,close)=>{
+    const q=s=>r.querySelector(s);
+    const draw=()=>{const term=q('#aq').value.trim().toLowerCase(),all=q('#aall').checked;
+      const list=S.tx.filter(t=>t.amount<0&&t.cat!==cat&&CAT[t.cat]?.t!=='x'&&(all||t.date.startsWith(UI.month))&&(!term||((t.payee||'')+' '+(t.text||'')).toLowerCase().includes(term))).slice(0,150);
+      q('#alist').innerHTML=list.map(t=>`<button class="pick" data-pick="${esc(t.id)}"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.payee||t.text||'–')}</b><span style="white-space:nowrap;font-variant-numeric:tabular-nums">${f2(t.amount)}</span><span class="small mut">${fmtD(t.date)} · jetzt: ${esc(CAT[t.cat]?.n||'')}</span></button>`).join('')||'<p class="small mut">Keine passenden Umsätze. Hake „Alle Monate“ an oder ändere die Suche.</p>';
+      q('#alist').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const t=S.tx.find(x=>x.id===b.dataset.pick);toast(setCat(t,cat));draw()});
+    };
+    q('#aq').oninput=draw;q('#aall').onchange=draw;q('#aclose').onclick=()=>{close();render()};draw();
+  });
+}
 function renderOwn(){
   const rs=S.ownRec||[];
   $('ownBox').innerHTML=rs.length?`<div class="panel" style="margin-bottom:14px;padding:12px 14px"><b class="small">Eigene monatliche Buchungen</b>${rs.map(r=>`<div class="li" style="padding:8px 0"><div><b>${esc(r.name)}</b><div class="sub">jeden Monat am ${r.day}. · ${esc(CAT[r.cat]?.n||'')}${r.cash?' · bar':''}${r.stop?` · beendet ${fmtD(r.stop)}`:''}</div></div><div class="v">${f2(r.amount)}${r.stop?'':`<br><button class="ghost" data-stoprec="${r.id}" style="min-height:30px;padding:0 8px;font-size:13px">beenden</button>`}</div></div>`).join('')}</div>`:'';
@@ -632,16 +656,21 @@ $('bNewTx').onclick=newTxForm;$('bNewCat').onclick=()=>addCatForm();
 function renderBu(){
   const cur=A.M[UI.month]||{cats:{},vcats:{}};const outs=CATS.filter(c=>c.t==='out');
   const sum=outs.reduce((a,c)=>a+(+S.budgets[c.id]||0),0);const diff=A.free-sum;
-  $('bu').innerHTML=`<div class="heroGrid"><div><h2>Budgets für deine freien Ausgaben</h2><p class="lead">Fixkosten laufen sowieso. Budgets brauchst du für alles, was du jeden Tag neu entscheidest. Zusammen sollten sie deinen Spielraum von <b>${f0(A.free)}</b> nicht übersteigen.</p></div>
+  $('bu').innerHTML=`<div class="heroGrid"><div><h2>Budgets für deine freien Ausgaben</h2><p class="lead">Jede Kategorie zeigt <b>fix</b> (läuft automatisch, z. B. Miete, Strom, Versicherung) und <b>frei</b> (was du jeden Tag neu entscheidest). Das Budget gilt für den freien Teil. Zusammen sollten die Budgets deinen Spielraum von <b>${f0(A.free)}</b> nicht übersteigen.</p></div>
     <div class="status ${diff>=0?'ok':''}">Budgets zusammen: <b>${f0(sum)}</b>. ${diff>=0?`Passt, <b class="pos">${f0(diff)}</b> bleiben als Puffer.`:`Das sind <b class="neg">${f0(-diff)} zu viel</b>. Kürze einzelne Budgets.`}<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button id="bSug">Vorschlag aus meinen Daten</button><button class="ghost" id="bClr">Alle leeren</button></div></div></div>
-    <div class="sec" style="margin-top:26px"><div class="brow" style="padding-block:6px;border-bottom:2px solid var(--line)"><span class="small mut">Kategorie · ausgegeben im ${mLab(UI.month,1)} · Ø 3 Monate</span><span class="small mut" style="text-align:right">Budget €/Monat</span></div>
-    ${outs.map(c=>{const v=cur.vcats[c.id]||0,b=+S.budgets[c.id]||0,pct=b?Math.min(100,v/b*100):0;
-      return `<div class="brow"><div><b>${esc(c.n)}</b><div class="small mut">${f0(v)}${b?` von ${f0(b)} · <span class="${v>b?'neg':'pos'}">${v>b?f0(v-b)+' drüber':f0(b-v)+' übrig'}</span>`:''} · Ø ${f0(A.avgV[c.id])}</div></div><input inputmode="decimal" data-b="${c.id}" value="${b||''}" placeholder="–" aria-label="Budget ${esc(c.n)}">${b?`<div class="track"><div style="width:${pct}%;${v>b?'background:var(--warn)':''}"></div></div>`:''}</div>`}).join('')}
-    <p class="hint">Fixkosten (Miete, Abos, Verträge) sind hier herausgerechnet, damit Budgets nur das zeigen, was du beeinflussen kannst.</p></div>
-    <div class="sec"><h2>Eigene Kategorien</h2><p class="small mut" style="margin:0 0 10px">Zum Beispiel „Pferd“ und „Hund“ getrennt, oder „Urlaub“. Umsätze ordnest du unter „Umsätze“ zu.</p>
+    <div class="sec" style="margin-top:26px"><div class="brow" style="padding-block:6px;border-bottom:2px solid var(--line)"><span class="small mut">Kategorie · ${mLab(UI.month,1)}</span><span class="small mut" style="text-align:right">Budget frei €/Monat</span></div>
+    ${outs.map(c=>{const v=Math.max(0,cur.vcats[c.id]||0),tot=Math.max(0,cur.cats[c.id]||0),fx=Math.max(0,tot-v),b=+S.budgets[c.id]||0,pct=b?Math.min(100,v/b*100):0;
+      return `<div class="brow"><div><b>${esc(c.n)}</b>
+        <div class="small mut">${fx>0.5?`fix <b style="color:var(--ink)">${f0(fx)}</b> · `:''}frei <b style="color:var(--ink)">${f0(v)}</b>${b?` von ${f0(b)} · <span class="${v>b?'neg':'pos'}">${v>b?f0(v-b)+' drüber':f0(b-v)+' übrig'}</span>`:''} · Ø frei ${f0(A.avgV[c.id])}</div>
+        <div class="cat-acts"><button class="ghost" data-assign="${c.id}">Umsatz zuordnen</button>${tot>0.5?`<button class="ghost" data-showcat="${c.id}">Umsätze ansehen</button>`:''}</div></div>
+        <input inputmode="decimal" data-b="${c.id}" value="${b||''}" placeholder="–" aria-label="Budget ${esc(c.n)}">${b?`<div class="track"><div style="width:${pct}%;${v>b?'background:var(--warn)':''}"></div></div>`:''}</div>`}).join('')}
+    <p class="hint">„Fix“ sind regelmäßige Zahlungen aus deinen Fixkosten (Überblick). Steht etwas in der falschen Kategorie, tippe auf „Umsatz zuordnen“.</p></div>
+    <div class="sec"><h2>Eigene Kategorien</h2><p class="small mut" style="margin:0 0 10px">Zum Beispiel „Pferd“ und „Hund“ getrennt, oder „Urlaub“. Danach oben bei der Kategorie auf „Umsatz zuordnen“ tippen.</p>
     ${(S.customCats||[]).map(c=>`<div class="brow" style="grid-template-columns:minmax(0,1fr) auto"><input value="${esc(c.n)}" data-rencat="${c.id}" aria-label="Name"><button class="ghost" data-delcat="${c.id}">Löschen</button></div>`).join('')||'<p class="small mut">Noch keine eigenen Kategorien.</p>'}
     <button id="bAddCat" style="margin-top:10px">Kategorie anlegen</button></div>`;
   $('bAddCat').onclick=()=>addCatForm(()=>renderBu());
+  $('bu').querySelectorAll('[data-assign]').forEach(b=>b.onclick=()=>assignForm(b.dataset.assign));
+  $('bu').querySelectorAll('[data-showcat]').forEach(b=>b.onclick=()=>{UI.tab='umsaetze';$('fcat').innerHTML=catOptions(b.dataset.showcat,1);$('q').value='';render();scrollTo(0,0)});
   $('bu').querySelectorAll('[data-rencat]').forEach(i=>i.onchange=()=>{const c=S.customCats.find(x=>x.id===i.dataset.rencat);const n=i.value.trim();if(n){c.n=n;refreshCats();save();toast('Umbenannt.')}});
   $('bu').querySelectorAll('[data-delcat]').forEach(b=>b.onclick=()=>{
     if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Wirklich löschen?';b.className='danger';return}
@@ -754,7 +783,7 @@ if(!storeOK)toast('Speichern ist in dieser Ansicht nicht möglich. Mach vor dem 
 </script>
 
 <script>
-const APP_VERSION='30.11.2026 · 6';
+const APP_VERSION='30.11.2026 · 7';
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 {const v=document.getElementById('appVer');if(v)v.textContent='Version '+APP_VERSION;
  const u=document.getElementById('bUpd');if(u)u.onclick=async()=>{
