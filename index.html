@@ -238,7 +238,7 @@ const CATS=[
  {id:'wohnen',n:'Wohnen & Energie',t:'out'},{id:'lebensmittel',n:'Lebensmittel',t:'out'},
  {id:'essen',n:'Restaurant & Lieferdienst',t:'out'},{id:'mobil',n:'Mobilität',t:'out'},
  {id:'abos',n:'Abos & Streaming',t:'out'},{id:'telefon',n:'Handy & Internet',t:'out'},
- {id:'versich',n:'Versicherungen',t:'out'},{id:'gesund',n:'Drogerie & Gesundheit',t:'out'},
+ {id:'versich',n:'Versicherungen',t:'out'},{id:'abgaben',n:'Steuern & Gebühren',t:'out'},{id:'gesund',n:'Drogerie & Gesundheit',t:'out'},
  {id:'shopping',n:'Shopping',t:'out'},{id:'freizeit',n:'Freizeit & Sport',t:'out'},
  {id:'bargeld',n:'Bargeld',t:'out'},{id:'kredit',n:'Kredite & Raten',t:'out'},
  {id:'sonst',n:'Sonstiges',t:'out'},{id:'spar',n:'Sparen & Umbuchung',t:'x'}];
@@ -249,10 +249,11 @@ const RULES=[
  ['einnahmen',/kindergeld|familienkasse|elterngeld|erstattung finanzamt|steuererstattung/,1],
  ['essen',/lieferando|wolt|uber ?eats|restaurant|pizza|burger|mcdonald|starbucks|café|cafe|imbiss|kebab|döner|doener|sushi|vapiano|subway|kfc|bäckerei|baeckerei|backwerk/],
  ['abos',/netflix|spotify|disney|prime video|amazon prime|dazn|sky deutschland|apple\.com|itunes|google play|youtube|audible|playstation|xbox|patreon|openai|chatgpt|rtl\+|joyn/],
- ['wohnen',/miete|hausverwaltung|wohnungs|nebenkosten|stadtwerke|vattenfall|e\.on|eon energie|strom|gasag|enbw|rundfunk|ard zdf|grundsteuer|tibber|octopus/],
+ ['abgaben',/stadtkasse|\bstadt\s|gemeinde\s?kasse|\bgemeinde\s|kreiskasse|amtskasse|landeshauptstadt|steueramt|finanzamt|grundsteuer|grundbesitzabgaben|hundesteuer|abfallgeb|müllgeb|muellgeb|abwasser|kfz-steuer|kraftfahrzeugsteuer|hauptzollamt|bundeskasse|rundfunk|ard zdf|beitragsservice/],
+ ['wohnen',/miete|hausverwaltung|wohnungs|nebenkosten|stadtwerke|vattenfall|e\.on|eon energie|strom|gasag|enbw|tibber|octopus/],
  ['lebensmittel',/rewe|edeka|lidl|aldi|netto|penny|kaufland|globus|tegut|norma|bio company|denns|alnatura|marktkauf|hit markt|metzgerei|wasgau|famila/],
- ['mobil',/tankstelle|aral|shell|esso|jet tank|totalenergies|bvg|mvg|hvv|rmv|vbb|db vertrieb|deutsche bahn|db fernverkehr|flixbus|free now|uber|tier|lime|bolt|parkhaus|parken|deutschlandticket|adac|kfz-steuer|hauptzollamt|sixt|share now/],
- ['telefon',/telekom|vodafone|o2 |telefonica|1&1|congstar|freenet|pyur|netcologne|ay yildiz|aldi talk|lidl connect/],
+ ['mobil',/tankstelle|aral|shell|esso|jet tank|totalenergies|bvg|mvg|hvv|rmv|vbb|db vertrieb|deutsche bahn|db fernverkehr|flixbus|free now|uber|tier|lime|bolt|parkhaus|parken|deutschlandticket|adac|sixt|share now/],
+ ['telefon',/telekom|vodafone|\bo2\b|telefonica|telefónica|1&1|congstar|freenet|pyur|netcologne|ay yildiz|aldi talk|lidl connect|\bblau\b|blau\.de|simyo|fonic|ortel|otelo|winsim|drillisch|klarmobil|mobilcom|debitel|edeka smart|penny mobil|netzclub|ja!? ?mobil|smartmobil|sim\.de|high ?mobile|unitymedia|kabel deutschland|mobilfunk/],
  ['versich',/versicherung|allianz|huk|axa|ergo|devk|generali|signal iduna|haftpflicht|debeka|r\+v|lvm|cosmos/],
  ['gesund',/dm-drogerie|dm drogerie|dm fil|rossmann|müller drog|apotheke|arzt|zahnarzt|fielmann|optik|physio/],
  ['kredit',/kredit|darlehen|klarna|ratenkauf|ratenzahlung|finanzierung|santander|targobank|easycredit|paypal später/],
@@ -273,6 +274,12 @@ const mLab=(m,long)=>(long?MNL:MN)[+m.slice(5)-1]+' '+m.slice(0,4);
 const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2};
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const mIndex=m=>+m.slice(0,4)*12+ +m.slice(5)-1;
+const dayDiff=(a,b)=>Math.round((Date.parse(b+'T12:00:00')-Date.parse(a+'T12:00:00'))/864e5);
+const addMonths=(d,n)=>{const x=new Date(d+'T12:00:00');x.setMonth(x.getMonth()+n);return x.toISOString().slice(0,10)};
+const fmtD=d=>`${+d.slice(8)}.${+d.slice(5,7)}.${d.slice(2,4)}`;
+const RHY=[{every:1,lo:24,hi:38,label:'monatlich'},{every:2,lo:52,hi:70,label:'alle 2 Monate'},{every:3,lo:80,hi:105,label:'vierteljährlich'},{every:6,lo:160,hi:200,label:'halbjährlich'},{every:12,lo:330,hi:400,label:'jährlich'}];
+const LIKELY=/versicherung|beitrag|adac|steuer|gebühr|gebuehr|abgabe|rundfunk|vertrag|tarif|jahres|quartal|mitglied|abo\b|lizenz|wartung|schornstein|grundbesitz|kfz|\bstadt\s|gemeinde/;
+const rhySelect=(k,sel,withPrompt)=>`<select data-rh="${esc(k)}" aria-label="Wie oft?" style="min-height:34px;padding:4px 6px;font-size:13px">${withPrompt?'<option value="">Wie oft?</option>':''}${RHY.map(r=>`<option value="${r.every}" ${r.every===sel?'selected':''}>${r.label}</option>`).join('')}</select>`;
 
 let storeOK=true;
 const blank=()=>({tx:[],rules:{},budgets:{},goal:null,fixOn:{},fixOff:{},manualFix:[],demo:false});
@@ -291,6 +298,8 @@ function autoCat(t){
   for(const [c,re,pos] of RULES){if(pos&&t.amount<=0)continue;if(re.test(s))return c}
   return t.amount>0?'einnahmen':'sonst';
 }
+
+if((S.rv||0)<2&&S.tx.length){S.tx.forEach(t=>{if(!t.manual)t.cat=autoCat(t)});S.rv=2;save()}
 
 /* ---------- Beispieldaten ---------- */
 function demo(){
@@ -311,6 +320,9 @@ function demo(){
     add(D(15),-18.36,'Rundfunk ARD ZDF','Rundfunkbeitrag');
     add(D(15),-11.40,'HUK-Coburg','Haftpflichtversicherung');
     add(D(27),3184.50,'Muster Logistik GmbH','Gehalt '+MNL[(mo+12)%12]);
+    if(k===4||k===1)add(D(15),-123.50,'Allianz Versicherungs-AG','Hausratversicherung Beitrag Quartal');
+    if(k===3||k===0)add(D(15),-48.20,'Stadt Musterstadt','Grundsteuer B Quartal');
+    if(k===2)add(D(9),-94,'ADAC e.V.','Mitgliedsbeitrag ADAC Plus');
     for(let i=0;i<13;i++)add(D(1+Math.floor(r()*dim)),-(14+r()*68),pick(['REWE Markt','Lidl Dienstleistung','EDEKA Center','ALDI SUED','Kaufland']),'Kartenzahlung');
     for(let i=0;i<7;i++)add(D(1+Math.floor(r()*dim)),-(19+r()*24),pick(['Lieferando.de','Wolt','Lieferando.de']),'Bestellung');
     for(let i=0;i<4;i++)add(D(1+Math.floor(r()*dim)),-(24+r()*48),pick(['Restaurant Da Mario','Sushi Bar Kyoto','Café Liebling','Burgerei']),'Kartenzahlung');
@@ -336,21 +348,34 @@ function analyze(){
   const complete=months.filter(m=>m<todayYM);const basis=(complete.length?complete:months).slice(-3);
   const M={};months.forEach(m=>M[m]={inc:0,out:0,fix:0,spar:0,cats:{},vcats:{},n:0,small:0,smallSum:0});
   const groups={};tx.forEach(t=>{t._k=pkey(t);(groups[t._k]??=[]).push(t)});
-  const lastIdx=months.length?mIndex(months.at(-1)):0;const rec=[];
+  const lastDate=tx.reduce((m,t)=>t.date>m?t.date:m,'0000-00-00');const rec=[],sugg=[];
   for(const k in groups){
     const g=groups[k];const neg=g.filter(t=>t.amount<0).length>=g.length/2;
-    const items=g.filter(t=>(t.amount<0)===neg&&CAT[t.cat]?.t!=='x');if(items.length<2)continue;
-    const byM={};items.forEach(t=>{const m=t.date.slice(0,7);byM[m]=(byM[m]||0)+Math.abs(t.amount)});
-    const ms=Object.keys(byM).sort();const span=lastIdx-mIndex(ms[0])+1;
-    const sums=Object.values(byM);const med=median(sums);const dev=med?median(sums.map(a=>Math.abs(a-med)))/med:1;
-    const recent=lastIdx-mIndex(ms.at(-1))<=1;
-    const auto=ms.length>=2&&ms.length>=Math.floor(span*.75)&&items.length/ms.length<=1.5&&dev<=.2&&recent;
-    if(!auto&&!S.fixOn[k])continue;
+    const items=g.filter(t=>(t.amount<0)===neg&&CAT[t.cat]?.t!=='x').sort((x,y)=>x.date.localeCompare(y.date));
+    if(!items.length)continue;
     const names={};items.forEach(t=>{const n=(t.payee||t.text||'').trim();names[n]=(names[n]||0)+1});
-    const name=Object.entries(names).sort((a,b)=>b[1]-a[1])[0][0];
-    rec.push({k,name,neg,monthly:med,n:ms.length,last:items.map(t=>t.date).sort().at(-1),cat:items[0].cat,on:S.fixOn[k]?true:!S.fixOff[k]});
+    const name=Object.entries(names).sort((x,y)=>y[1]-x[1])[0][0]||k;
+    const amts=items.map(t=>Math.abs(t.amount));const medA=median(amts);const devA=medA?median(amts.map(x=>Math.abs(x-medA)))/medA:1;
+    const last=items.at(-1).date;const forced=S.fixOn[k]?.every;
+    let rh=null;
+    if(items.length>=2){
+      // Buchungen, die weniger als eine Woche auseinanderliegen, zählen als ein Termin
+      const ds=[];items.forEach(t=>{if(!ds.length||dayDiff(ds.at(-1),t.date)>6)ds.push(t.date)});
+      const gaps=ds.slice(1).map((d,i)=>dayDiff(ds[i],d));
+      if(gaps.length){const mg=median(gaps);const r=RHY.find(x=>mg>=x.lo&&mg<=x.hi);
+        if(r&&gaps.filter(x=>x>=r.lo*.75&&x<=r.hi*1.3).length>=gaps.length*.6&&(r.every>1||ds.length>=3||months.length<=3)&&devA<=.25&&dayDiff(last,lastDate)<=r.hi*1.5)rh=r}
+    }
+    const every=forced||rh?.every;
+    if(every){
+      const r=RHY.find(x=>x.every===every)||RHY[0];
+      let per=medA;
+      if(every===1){const byM={};items.forEach(t=>{const m=t.date.slice(0,7);byM[m]=(byM[m]||0)+Math.abs(t.amount)});per=median(Object.values(byM))}
+      rec.push({k,name,neg,every,label:r.label,amount:per,monthly:per/every,n:items.length,last,next:addMonths(last,every),cat:items.at(-1).cat,on:S.fixOn[k]?true:!S.fixOff[k],manual:!!forced});
+    }else if(neg&&!S.fixOff[k]&&items.length<=3&&medA>=10&&(LIKELY.test(((items.at(-1).payee||'')+' '+(items.at(-1).text||'')).toLowerCase())||['versich','abgaben','telefon','abos','kredit'].includes(items.at(-1).cat))){
+      sugg.push({k,name,amount:medA,last,cat:items.at(-1).cat,n:items.length});
+    }
   }
-  rec.sort((a,b)=>b.monthly-a.monthly);
+  rec.sort((a,b)=>b.monthly-a.monthly);sugg.sort((a,b)=>b.amount-a.amount);
   const fixKeys=new Set(rec.filter(r=>r.on&&r.neg).map(r=>r.k));
   tx.forEach(t=>{const m=M[t.date.slice(0,7)];const ty=CAT[t.cat]?.t;
     if(ty==='in')m.inc+=t.amount;
@@ -368,7 +393,7 @@ function analyze(){
   const avgVar=mean(basis.map(m=>M[m].var));
   const avgV={};CATS.forEach(c=>avgV[c.id]=mean(basis.map(m=>M[m].vcats[c.id]||0)));
   const avgC={};CATS.forEach(c=>avgC[c.id]=mean(basis.map(m=>M[m].cats[c.id]||0)));
-  return {months,basis,M,rec,income,regInc,avgInc,fixed,manual,saving,free,avgVar,avgV,avgC,sparAvg:mean(basis.map(m=>M[m].spar))};
+  return {months,basis,M,rec,sugg,income,regInc,avgInc,fixed,manual,saving,free,avgVar,avgV,avgC,sparAvg:mean(basis.map(m=>M[m].spar))};
 }
 function goalRate(){const g=S.goal;if(!g||!g.target)return 0;const rest=Math.max(0,g.target-(g.saved||0));if(!rest)return 0;
   const d=g.date?new Date(g.date):null;let n=d?(d.getFullYear()-today.getFullYear())*12+d.getMonth()-today.getMonth():12;n=Math.max(1,n);return g.rate>0?g.rate:rest/n}
@@ -425,11 +450,13 @@ function renderOv(){
     <div><h2>Wofür dein Geld im ${MN[+m.slice(5)-1]} ging</h2><p class="small mut" style="margin:0">Strich = dein Budget</p><div class="rows">${catRows(cur)}</div></div>
   </div>
   <div class="sec cols">
-    <div><h2>Fixkosten: ${f0(A.fixed)} im Monat</h2><p class="small mut" style="margin:0">Automatisch erkannt, weil sie jeden Monat ähnlich wiederkommen. Das sind <b>${f0(A.fixed*12)} im Jahr</b>. Haken entfernen, wenn etwas nicht fix ist.</p>
+    <div><h2>Fixkosten: ${f0(A.fixed)} im Monat</h2><p class="small mut" style="margin:0">Automatisch erkannt: monatliche, vierteljährliche, halbjährliche und jährliche Zahlungen. Seltene Zahlungen sind auf den Monat umgerechnet. Zusammen <b>${f0(A.fixed*12)} im Jahr</b>. Haken entfernen, wenn etwas nicht fix ist, oder den Rhythmus korrigieren.</p>
       <div class="list">${A.rec.filter(r=>r.neg).map(recRow).join('')||'<p class="mut small">Noch nichts erkannt. Dafür braucht es Umsätze aus mindestens zwei Monaten.</p>'}
-      ${S.manualFix.map((x,i)=>`<div class="li"><div><b>${esc(x.name)}</b><div class="sub">${x.every===12?'jährlich':x.every===3?'vierteljährlich':'monatlich'} ${f2(x.amount)} · selbst eingetragen</div></div><div class="v">${f2(x.amount/x.every)}<br><button class="ghost" style="min-height:32px;padding:2px 8px;font-size:13px" data-delfix="${i}">entfernen</button></div></div>`).join('')}</div>
+      ${S.manualFix.map((x,i)=>`<div class="li"><div><b>${esc(x.name)}</b><div class="sub">${(RHY.find(r=>r.every===x.every)||RHY[0]).label} ${f2(x.amount)} · selbst eingetragen</div></div><div class="v">${f2(x.amount/x.every)}<br><button class="ghost" style="min-height:32px;padding:2px 8px;font-size:13px" data-delfix="${i}">entfernen</button></div></div>`).join('')}</div>
+      ${A.sugg.length?`<h3 style="margin-top:18px">Vielleicht auch regelmäßig?</h3><p class="small mut" style="margin:0">Diese Zahlungen kamen in deinen Auszügen erst ein- oder zweimal vor, sehen aber nach Vertrag, Versicherung, Steuer oder Gebühr aus. Wähle, wie oft sie kommen, oder tippe „Nein“.</p>
+      <div class="list">${A.sugg.slice(0,8).map(x=>`<div class="li"><div><b>${esc(x.name.slice(0,40))}</b><div class="sub">${esc(CAT[x.cat]?.n||'')} · ${f2(x.amount)} am ${fmtD(x.last)}</div></div><div class="v" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${rhySelect(x.k,null,true)}<button class="ghost" style="min-height:34px;padding:2px 10px;font-size:13px" data-nofix="${esc(x.k)}">Nein</button></div></div>`).join('')}</div>`:''}
       <details><summary>Jährliche oder vierteljährliche Zahlung hinzufügen</summary>
-        <form id="fixForm" class="form" style="margin-top:10px"><div><label for="fxN">Name</label><input id="fxN" required placeholder="z. B. Kfz-Versicherung"></div><div><label for="fxA">Betrag €</label><input id="fxA" required inputmode="decimal"></div><div><label for="fxE">Rhythmus</label><select id="fxE"><option value="12">jährlich</option><option value="3">vierteljährlich</option><option value="1">monatlich</option></select></div><button>Hinzufügen</button></form></details>
+        <form id="fixForm" class="form" style="margin-top:10px"><div><label for="fxN">Name</label><input id="fxN" required placeholder="z. B. Kfz-Versicherung"></div><div><label for="fxA">Betrag €</label><input id="fxA" required inputmode="decimal"></div><div><label for="fxE">Rhythmus</label><select id="fxE"><option value="12">jährlich</option><option value="6">halbjährlich</option><option value="3">vierteljährlich</option><option value="1">monatlich</option></select></div><button>Hinzufügen</button></form></details>
     </div>
     <div><h2>Regelmäßige Einnahmen</h2><div class="list">${A.rec.filter(r=>!r.neg).map(recRow).join('')||`<p class="mut small">Kein regelmäßiges Einkommen erkannt. Gerechnet wird mit deinem Durchschnitt von ${f0(A.avgInc)}.</p>`}</div>
       <h2 style="margin-top:30px">Was du jetzt tun kannst</h2><div class="tips" style="grid-template-columns:minmax(0,1fr)">${insights().map(t=>`<div class="tipc ${t[0]}"><h3>${t[1]}</h3><p>${t[2]}</p></div>`).join('')}</div>
@@ -437,13 +464,15 @@ function renderOv(){
   </div>`;
   drawMonths();
   el.querySelectorAll('[data-fix]').forEach(c=>c.onchange=()=>{const k=c.dataset.fix;if(c.checked){delete S.fixOff[k]}else{S.fixOff[k]=1;delete S.fixOn[k]}save();render()});
+  el.querySelectorAll('[data-rh]').forEach(sl=>sl.onchange=()=>{if(!sl.value)return;const k=sl.dataset.rh;S.fixOn[k]={every:+sl.value};delete S.fixOff[k];save();render();toast('Gespeichert. Wird jetzt als '+RHY.find(r=>r.every===+sl.value).label+' gerechnet.')});
+  el.querySelectorAll('[data-nofix]').forEach(b=>b.onclick=()=>{S.fixOff[b.dataset.nofix]=1;delete S.fixOn[b.dataset.nofix];save();render()});
   el.querySelectorAll('[data-delfix]').forEach(b=>b.onclick=()=>{S.manualFix.splice(+b.dataset.delfix,1);save();render()});
   $('fixForm').onsubmit=e=>{e.preventDefault();const a=num($('fxA').value);if(!(a>0))return toast('Bitte einen Betrag eingeben.');S.manualFix.push({name:$('fxN').value.trim(),amount:a,every:+$('fxE').value});save();render()};
 }
 function kpi(lab,v,kind){const pm=A.months[A.months.indexOf(UI.month)-1];let d='';
   if(pm){const p=A.M[pm];const pv=kind==='inc'?p.inc:kind==='out'?p.out:p.inc-p.out;const diff=v-pv;d=`<span>${diff>=0?'+':'−'}${f0(Math.abs(diff))} zum Vormonat</span>`}
   return `<div><span>${lab}</span><b class="${kind==='bal'?(v<0?'neg':'pos'):''}">${f0(v)}</b>${d}</div>`}
-function recRow(r){return `<div class="li ${r.on?'':'off'}"><div><b>${esc(r.name.slice(0,40))}</b><div class="sub">${esc(CAT[r.cat]?.n||'')} · ${r.n} Monate · zuletzt ${r.last.slice(8)}.${r.last.slice(5,7)}.</div></div><div class="v">${f2(r.monthly)}<label class="chk" style="justify-content:flex-end"><input type="checkbox" data-fix="${esc(r.k)}" ${r.on?'checked':''}>${r.neg?'fix':'regelmäßig'}</label></div></div>`}
+function recRow(r){return `<div class="li ${r.on?'':'off'}"><div><b>${esc(r.name.slice(0,40))}</b><div class="sub" style="white-space:normal">${esc(CAT[r.cat]?.n||'')} · zuletzt ${fmtD(r.last)}${r.every>1?` · nächste ca. ${fmtD(r.next)}`:''}</div><div style="margin-top:4px">${rhySelect(r.k,r.every)}</div></div><div class="v">${f2(r.amount)}${r.every>1?`<div class="sub">≈ ${f2(r.monthly)} / Monat</div>`:''}<label class="chk" style="justify-content:flex-end"><input type="checkbox" data-fix="${esc(r.k)}" ${r.on?'checked':''}>${r.neg?'fix':'regelmäßig'}</label></div></div>`}
 function catRows(cur){
   const ent=Object.entries(cur.cats).filter(e=>e[1]>0.5).sort((a,b)=>b[1]-a[1]);if(!ent.length)return '<p class="mut">Keine Ausgaben in diesem Monat.</p>';
   const mx=Math.max(...ent.map(e=>Math.max(e[1],S.budgets[e[0]]||0)));
@@ -475,6 +504,8 @@ function insights(){
   else out.push(['g','Dein Plan geht auf',`Im Schnitt bleibst du ${f0(-gap)} unter deinem Spielraum. Erhöhe dein Sparziel oder lass den Rest bewusst als Puffer stehen.`]);
   const top=Object.entries(A.avgV).filter(e=>CAT[e[0]].t==='out'&&e[1]>20).sort((a,b)=>b[1]-a[1]).slice(0,3);
   if(top.length){const cut=top.reduce((a,e)=>a+e[1]*.2,0);out.push(['w','Deine größten Hebel',`${top.map(e=>`${esc(CAT[e[0]].n)} (Ø ${f0(e[1])})`).join(', ')}. Schon 20 % weniger hier bringen <b>${f0(cut)} im Monat</b>, ${f0(cut*12)} im Jahr. Lege dafür unter „Budgets“ feste Grenzen fest.`])}
+  const rare=A.rec.filter(r=>r.on&&r.neg&&r.every>1);
+  if(rare.length){const sum=rare.reduce((a,r)=>a+r.monthly,0);out.push(['w','Rücklage für seltene Zahlungen',`${rare.slice(0,4).map(r=>`${esc(r.name.split(/\s+/).slice(0,2).join(' '))} (${r.label} ${f0(r.amount)})`).join(', ')}${rare.length>4?' und weitere':''} kommen nicht jeden Monat, aber sicher. Leg dafür jeden Monat <b>${f0(sum)}</b> auf ein Extra-Konto, dann reißen sie kein Loch, wenn sie fällig werden.`])}
   const abos=A.rec.filter(r=>r.on&&r.neg&&r.cat==='abos');
   if(abos.length)out.push(['w',`${abos.length} Abos kosten ${f0(abos.reduce((a,r)=>a+r.monthly,0)*12)} im Jahr`,`${abos.map(r=>esc(r.name.split(' ')[0])).join(', ')}. Frag dich bei jedem: Habe ich es diese Woche genutzt? Kündige, was du nicht vermissen würdest. Du kannst es jederzeit wieder abschließen.`]);
   if((A.avgV.essen||0)>120)out.push(['w','Essen bestellen und auswärts',`Ø ${f0(A.avgV.essen)} pro Monat, also ${f0(A.avgV.essen*12)} im Jahr. Ein Ansatz: zweimal pro Woche vorkochen und Bestellen auf einen festen Tag legen.`]);
